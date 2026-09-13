@@ -15,6 +15,11 @@
   #hamburger-nav {
     display: flex;
   }
+  /* app 頁沒有漢堡選單，它的 nav 就是 #desktop-nav，
+     若被上面的規則隱藏，手機版會完全沒有導覽列 */
+  #desktop-nav.app-nav {
+    display: flex;
+  }
   #experience,
   .experience-details-container {
     margin-top: 2rem;
@@ -112,6 +117,29 @@
   .bread-board-edge, .board-middle {
     display: none;
   }
+
+  /* 漢堡選單置中於頁面：改以 nav 為定位基準 (nav 本身已是 position:relative) */
+  .hamburger-menu {
+    position: static;
+  }
+  .menu-links {
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    text-align: center;
+  }
+
+  /* 左右內距：桌面的 10rem 在平板寬度會吃掉近 40% 版面 */
+  .section__container {
+    padding: 0 4rem 6rem;
+  }
+  /* 區塊間距收斂 (覆蓋 1400px 斷點的 10rem) */
+  section {
+    margin-bottom: 5rem;
+  }
+  .about {
+    padding-bottom: 4rem;
+  }
 }
 
 @media screen and (max-width: 900px) {
@@ -149,9 +177,10 @@
 }
 
 @media screen and (max-width: 768px) {
+  /* 原為固定 40vh，內容較高時會被裁切，改由內容決定 */
   .contact,
   footer {
-    height: 40vh;
+    height: auto;
   }
 
   
@@ -196,12 +225,171 @@
     font-size: 1.25rem;
   }
   .logo {
-    font-size: 1.5rem;
+    height: 32px;
   }
+  /* 頁尾連結維持橫向，空間不足時自動換行 */
   .nav-links {
-    flex-direction: column;
-    gap: 0.5rem;
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.75rem 1.25rem;
     text-align: center;
   }
 
+  /* 頁尾留出左右邊界，避免文字貼齊螢幕邊緣 */
+  footer {
+    padding: 2rem 1.5rem 0;
+  }
+  footer p {
+    font-size: 0.8rem;
+    text-align: center;
+  }
+
+  /* 區塊不再強制 90vh/60vh，高度改由內容決定，消除大片空白 */
+  section,
+  .like-section {
+    min-height: auto;
+    margin-bottom: 3rem;
+  }
+  #intro.like-section {
+    min-height: auto;
+    margin-bottom: 3rem;
+  }
+  .about {
+    padding-bottom: 2rem;
+  }
+
+  /* 標題旁的貓跟著標題縮小 (此斷點 .title 為 2rem) */
+  .cat-thumbs-up,
+  .cat-sunglasses {
+    height: 2rem;
+    margin-left: 0.35rem;
+  }
+  .cat-reading,
+  .loading-gif {
+    width: 110px;
+  }
+
+  /* About 內文：手機上放寬字級與行高比例 */
+  .about__text p {
+    font-size: 1rem;
+    line-height: 1.7;
+  }
+  .about__text p + p {
+    margin-top: 1.25rem;
+  }
+
+  /* ===================== APP 頁面 (模擬器) ===================== */
+  /* 原本 5rem (80px) 左右內距，375px 螢幕只剩 215px 可用 */
+  .split-top,
+  .split-bottom {
+    padding: 1.5rem 1rem;
+  }
+
+  /* 導覽列：對齊用的隱藏佔位項目在手機上只是浪費空間 */
+  .app-nav {
+    justify-content: space-between;
+    padding: 0 1rem;
+    min-height: 64px;
+  }
+  .app-nav .nav-links li[aria-hidden="true"] {
+    display: none;
+  }
+
+  /* 工具列：標題與按鈕改直向，兩顆按鈕平分寬度 */
+  .toolbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.75rem;
+  }
+  .actions {
+    width: 100%;
+  }
+  .actions .btn-app {
+    flex: 1;
+    justify-content: center;
+  }
+
+  /* 結果標題列：標題 / 訊號下拉 / 下載鈕改直向堆疊 */
+  .result-header,
+  .result-header__left {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.75rem;
+  }
+  .signal-controls,
+  .custom-dropdown {
+    display: block;
+    width: 100%;
+  }
+  #signal-dropdown-btn,
+  #signal-dropdown-content {
+    width: 100%;
+  }
+  .result-header .btn-app {
+    width: 100%;
+    justify-content: center;
+  }
+
+  /* 波形圖：固定 500px 高配上窄寬度會變成極端的直立長方形 */
+  .output-content {
+    height: 320px;
+    padding: 0.5rem;
+  }
+
+  /* 資料表格：縮小字級、數值不斷行，由 .table-wrapper 橫向捲動 */
+  #data-table {
+    font-size: 0.8rem;
+  }
+  #data-table th,
+  #data-table td {
+    padding: 6px 8px;
+    white-space: nowrap;
+  }
+
+  .app-title {
+    font-size: 1.05rem;
+  }
+  #netlist-input {
+    min-height: 200px;
+    font-size: 0.9rem;
+  }
+  .loading-container p {
+    font-size: 1.1rem;
+    text-align: center;
+    padding: 0 1rem;
+  }
+}
+
+/* ========== 小螢幕手機 (iPhone SE 等 ≤480px) ========== */
+@media screen and (max-width: 480px) {
+  .section__container {
+    padding: 2.5rem 1.25rem 2rem;
+  }
+  .title {
+    font-size: 1.75rem;
+  }
+  .cat-thumbs-up,
+  .cat-sunglasses {
+    height: 1.75rem;
+  }
+  .about__text p {
+    font-size: 0.9375rem;
+  }
+  .cat-reading,
+  .loading-gif {
+    width: 90px;
+  }
+  .logo {
+    height: 28px;
+  }
+  footer {
+    padding: 1.5rem 1rem 0;
+  }
+  footer p {
+    font-size: 0.75rem;
+  }
+  .nav-links {
+    gap: 0.5rem 1rem;
+  }
 }

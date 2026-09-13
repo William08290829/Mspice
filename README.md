@@ -39,7 +39,7 @@ The simulation environment provides a split-view for code entry and real-time in
 1.  **Clone the repository**
     ```bash
     git clone https://github.com/William08290829/Mspice.git
-    cd mspice
+    cd Mspice
     ```
 
 2.  **Install Dependencies**
@@ -86,4 +86,4 @@ The simulation environment provides a split-view for code entry and real-time in
 **Advisor**: Prof. Chiou-Chih Chou
 
 ---
-*© 2025 Mspice Team. All Rights Reserved.*
+*© 2026 William Chen. All Rights Reserved.*

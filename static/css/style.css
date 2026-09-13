@@ -284,7 +284,7 @@ nav {
   height: 3px;
   background-color: var(--french-gray);
   border-radius: 3px;
-  transition: all 0.3 ease-in-out;
+  transition: all 0.3s ease-in-out;
 }
 
 .menu-links {
@@ -297,10 +297,12 @@ nav {
   border-radius: 5px;
   /* width: 30vh; */
   width: fit-content;
-  padding: 20px;
+  /* 關閉時不給上下內距：box-sizing:border-box 下 max-height:0 仍壓不過
+     padding，會殘留一塊 40px 高的背景色方框 */
+  padding: 0 20px;
   max-height: 0;
   overflow: hidden;
-  transition: all 0.3 ease-in-out;
+  transition: max-height 0.3s ease-in-out, padding 0.3s ease-in-out;
 }
 
 .menu-links a {
@@ -317,8 +319,21 @@ nav {
   list-style: none;
 }
 
+/* 語言切換：.lang-active 是 <span>、.lang-option 是 <a>，
+   上面的 .menu-links a { font-size: 1.5rem } 只命中後者，
+   造成「已選中」與「未選中」字級不一致。這裡讓兩者一致並置中。 */
+.menu-links .lang-switch,
+.menu-links .lang-switch a {
+  font-size: 1rem;
+}
+
+.menu-links .lang-switch {
+  justify-content: center;
+}
+
 .menu-links.open {
   max-height: 300px;
+  padding: 20px;
 }
 
 .hamburger-icon.open span:first-child {
@@ -675,6 +690,19 @@ section,
   margin-bottom: 4rem;
 }
 
+.about__text p {
+  text-align: left;
+  max-width: 68ch;
+  margin-left: auto;
+  margin-right: auto;
+  font-size: 1.0625rem;
+  line-height: 1.8;
+}
+
+.about__text p + p {
+  margin-top: 1.5rem;
+}
+
 .bread-board-edge {
   width: 100%;
   margin: 2rem 0;
@@ -875,11 +903,58 @@ section,
   margin-bottom: 0.5rem;
 }
 
+/* 以下四條原本寫在 app.html 的 inline style 裡，
+   inline 優先級高於 media query，手機版無法覆蓋，故搬至此處 */
+.result-header__left {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+}
+
+.result-header--spaced {
+  margin-top: 2rem;
+}
+
+.signal-controls {
+  position: relative;
+}
+
+.custom-dropdown {
+  position: relative;
+  display: inline-block;
+}
+
+#signal-dropdown-btn {
+  width: 180px;
+  justify-content: space-between;
+  background: white;
+  border: 1px solid var(--light-gray);
+  height: 36px;
+  padding: 0 10px;
+}
+
+#signal-dropdown-content {
+  position: absolute;
+  top: 110%;
+  left: 0;
+  background: white;
+  border: 1px solid var(--light-gray);
+  z-index: 1000;
+  padding: 0.5rem;
+  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+  width: 180px;
+  max-height: 300px;
+  overflow-y: auto;
+  border-radius: 5px;
+}
+
 /* Removed .data-results-container */
 
 .table-wrapper {
   width: 100%;
   height: auto;
+  /* 欄位多時讓表格自己橫向捲動，而不是撐破版面 */
+  overflow-x: auto;
 }
 
 #data-table {
@@ -1305,7 +1380,8 @@ body.app-body {
 }
 
 /* CAT IMAGES STYLES */
-.cat-thumbs-up {
+.cat-thumbs-up,
+.cat-sunglasses {
   height: 3rem;
   vertical-align: middle;
   margin-left: 0.5rem;

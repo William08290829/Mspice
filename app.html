@@ -7,6 +7,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Mspice Web App</title>
   <link rel="stylesheet" href="/static/css/style.css" />
+  <link rel="stylesheet" href="/static/css/mediaqueries.css" />
   <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
   <link rel="icon" href="/static/assets/icon.png" type="image/png">
 </head>
@@ -70,21 +71,18 @@
     <!-- Bottom Half: Output -->
     <div class="split-bottom">
       <div class="content-constraint">
-        <div class="result-header"
-          style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.5rem;">
-          <div style="display: flex; align-items: center; gap: 15px;">
+        <div class="result-header">
+          <div class="result-header__left">
             <h2 class="app-title" style="margin-bottom: 0;">Simulation Output</h2>
 
             <!-- Signal Selector Dropdown -->
-            <div id="signal-controls" class="signal-controls app-hidden" style="position: relative;">
-              <div class="custom-dropdown" style="position: relative; display: inline-block;">
-                <button id="signal-dropdown-btn" class="btn-app secondary" onclick="toggleSignalDropdown()"
-                  style="width: 180px; justify-content: space-between; background: white; border: 1px solid var(--light-gray); height: 36px; padding: 0 10px;">
+            <div id="signal-controls" class="signal-controls app-hidden">
+              <div class="custom-dropdown">
+                <button id="signal-dropdown-btn" class="btn-app secondary" onclick="toggleSignalDropdown()">
                   <span id="signal-dropdown-text">Select Signals</span>
                   <span style="font-size: 0.8em;">▼</span>
                 </button>
-                <div id="signal-dropdown-content" class="dropdown-content app-hidden"
-                  style="position: absolute; top: 110%; left: 0; background: white; border: 1px solid var(--light-gray); z-index: 1000; padding: 0.5rem; box-shadow: 0 4px 6px rgba(0,0,0,0.1); width: 180px; max-height: 300px; overflow-y: auto; border-radius: 5px;">
+                <div id="signal-dropdown-content" class="dropdown-content app-hidden">
                   <div id="signal-checkboxes" style="display: flex; flex-direction: column; gap: 5px;"></div>
                 </div>
               </div>
@@ -104,7 +102,7 @@
         </div>
 
         <!-- New Data Results Section -->
-        <div class="result-header" style="margin-top: 2rem;">
+        <div class="result-header result-header--spaced">
           <h2 class="app-title" style="margin-bottom: 0.5rem;">Result Data</h2>
           <button id="download-csv-btn" class="btn-app secondary app-hidden" onclick="downloadCSV()">
             <i data-lucide="file-text"></i> download CSV
@@ -133,19 +131,20 @@
     lucide.createIcons();
   </script>
   <script src="/static/js/script.js"></script>
+
+  <footer>
+    <nav>
+      <div class="nav-links-container">
+        <ul class="nav-links">
+          <li><a href="/">Top</a></li>
+          <li><a href="/#about">About</a></li>
+          <li><a href="/#get-started">Get-started</a></li>
+          <li><a href="/#docs">Docs</a></li>
+        </ul>
+      </div>
+    </nav>
+    <p>Copyright &#169; 2026 William Chen. All Rights Reserved.</p>
+  </footer>
 </body>
-<footer>
-  <nav>
-    <div class="nav-links-container">
-      <ul class="nav-links">
-        <li><a href="/">Top</a></li>
-        <li><a href="/#about">About</a></li>
-        <li><a href="/#get-started">Get-started</a></li>
-        <li><a href="/#docs">Docs</a></li>
-      </ul>
-    </div>
-  </nav>
-  <p>Copyright &#169; 2025 William Chen. All Rights Reserved.</p>
-</footer>
 
 </html>
