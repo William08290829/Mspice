@@ -1,5 +1,9 @@
 from utils import unit_symbol, plot_picture, plot_picture_trans, plot_picture_dc
 import sympy as sp
+import mos_model
+from mos_model import mos_linearize
+
+NEWTON_VSTEP_LIMIT = 0.5  # V per Newton iteration, spice lambda model only
 from utils import fast_exp, sin_value, source_value
 from mpmath import mp
 import numpy as np
@@ -479,45 +483,7 @@ def Dc_bias(
                 W_L = width / length
                 
                 # Cutoff
-                if Vgs < Vt:
-                    #print("cutoff_p",Vgs," ",Vds)
-                    a12 = 0
-                    a11 = fast_exp((Vgs - Vt) / 0.0258528413 - 32.2361913) / 0.0258528413
-                    b1 = -(a11 * 0.0258528413 - a11 * (Vgs))
-                
-                # Triode
-                elif (Vgs - Vt) >= Vds:
-                    #print("triode_p",Vgs," ",Vds)
-                    a11 = W_L * k_p * Vds
-                    a12 = W_L * k_p * ((Vgs - Vt) - Vds)
-                    b1 = -(
-                        W_L * k_p * ((Vgs - Vt) * Vds - (Vds) ** 2 / 2)
-                        - a11 * Vgs
-                        - a12 * Vds
-                    )
-
-                # Sat
-                elif (Vgs - Vt) < Vds:
-                    #print("sat_p",Vgs," ",Vds)
-                    a11 = (
-                        (1 / 2)
-                        * W_L
-                        * k_p
-                        * (
-                            2 * (Vgs - Vt) * (1 + 1 / va_p * (Vds - (Vgs - Vt)))
-                            - 1 / va_p * (Vgs - Vt) ** 2
-                        )
-                    )
-                    a12 = (1 / 2) * W_L * k_p * 1 / va_p * (Vgs - Vt) ** 2
-                    b1 =-(
-                        (1 / 2)
-                        * W_L
-                        * k_p
-                        * (Vgs - Vt) ** 2
-                        * (1 + 1 / va_p * (Vds - (Vgs - Vt)))
-                        - a11 * Vgs
-                        - a12 * Vds
-                    )
+                a11, a12, b1 = mos_linearize(Vgs, Vds, W_L, k_p, va_p, Vt, polarity=-1, triode_ge=True)
                     
             elif namelist[mos_device[u]][1] == "n":
                 #print(vgs_his)
@@ -530,45 +496,7 @@ def Dc_bias(
                 W_L = width / length
                 
                 # Cutoff
-                if Vgs < Vt:
-                    #print("cutoff")
-                    a12 = 0
-                    a11 = fast_exp((Vgs - Vt) / 0.0258528413 - 32.2361913) / 0.0258528413
-                    b1 = a11 * 0.0258528413 - a11 * (Vgs)
-                
-                # Triode
-                elif (Vgs - Vt) >= Vds:
-                    #print("triode")
-                    a11 = W_L * k_n * Vds
-                    a12 = W_L * k_n * ((Vgs - Vt) - Vds)
-                    b1 = (
-                        W_L * k_n * ((Vgs - Vt) * Vds - (Vds) ** 2 / 2)
-                        - a11 * Vgs
-                        - a12 * Vds
-                    )
-                
-                # Sat
-                elif (Vgs - Vt) < Vds:
-                    #print("sat")
-                    a11 = (
-                        (1 / 2)
-                        * W_L
-                        * k_n
-                        * (
-                            2 * (Vgs - Vt) * (1 + 1 / va_n * (Vds - (Vgs - Vt)))
-                            - 1 / va_n * (Vgs - Vt) ** 2
-                        )
-                    )
-                    a12 = (1 / 2) * W_L * k_n * 1 / va_n * (Vgs - Vt) ** 2
-                    b1 = (
-                        (1 / 2)
-                        * W_L
-                        * k_n
-                        * (Vgs - Vt) ** 2
-                        * (1 + 1 / va_n * (Vds - (Vgs - Vt)))
-                        - a11 * Vgs
-                        - a12 * Vds
-                    )
+                a11, a12, b1 = mos_linearize(Vgs, Vds, W_L, k_n, va_n, Vt, polarity=1, triode_ge=True)
             #print(a11," ",a12)
             if D == "0" and G == "0" and S == "0":
                 
@@ -682,6 +610,11 @@ def Dc_bias(
             # print("Vgs_his: ", vgs_his)
             
             # 檢驗收斂
+            if mos_model.LAMBDA_MODEL == "spice" and len(X_list) > 0:
+                # SPICE-style Newton step limiting (the sharper Level-1 model can
+                # otherwise run away on large digital circuits). Not applied in the
+                # default model, so its results stay unchanged.
+                X = X_list[-1] + np.clip(X - X_list[-1], -NEWTON_VSTEP_LIMIT, NEWTON_VSTEP_LIMIT)
             X_list.append(X)
             #print(X[2])
             
@@ -723,6 +656,8 @@ def Dc_bias(
             X = linalg.solve_triangular(U, Y, lower=False)
             # print("X:", X) #here
             # 檢驗收斂
+            if mos_model.LAMBDA_MODEL == "spice" and len(X_list) > 0:
+                X = X_list[-1] + np.clip(X - X_list[-1], -NEWTON_VSTEP_LIMIT, NEWTON_VSTEP_LIMIT)
             X_list.append(X)
             # x_0his為x(k-1)
             x_0his.append(x_0)
@@ -1004,46 +939,7 @@ def Dc_bias(
                         W_L = width / length
                         #print(vgs_his[u]," ",vgs_his[u])
                         # Cutoff
-                        if Vgs < Vt:
-                            
-                        
-                            a12 = 0
-                            a11 = fast_exp((Vgs - Vt) / 0.0258528413 - 32.2361913) / 0.0258528413
-                            b1 = -(a11 * 0.0258528413 - a11 * (Vgs))
-                        
-                        # Triode
-                        elif (Vgs - Vt) >= Vds:
-                            
-                            a11 = W_L * k_p * Vds
-                            a12 = W_L * k_p * ((Vgs - Vt) - Vds)
-                            b1 = -(
-                                W_L * k_p * ((Vgs - Vt) * Vds - (Vds) ** 2 / 2)
-                                - a11 * Vgs
-                                - a12 * Vds
-                            )
-
-                        # Sat
-                        elif (Vgs - Vt) < Vds:
-                            
-                            a11 = (
-                                (1 / 2)
-                                * W_L
-                                * k_p
-                                * (
-                                    2 * (Vgs - Vt) * (1 + 1 / va_p * (Vds - (Vgs - Vt)))
-                                    - 1 / va_p * (Vgs - Vt) ** 2
-                                )
-                            )
-                            a12 = (1 / 2) * W_L * k_p * 1 / va_p * (Vgs - Vt) ** 2
-                            b1 =-(
-                                (1 / 2)
-                                * W_L
-                                * k_p
-                                * (Vgs - Vt) ** 2
-                                * (1 + 1 / va_p * (Vds - (Vgs - Vt)))
-                                - a11 * Vgs
-                                - a12 * Vds
-                            )
+                        a11, a12, b1 = mos_linearize(Vgs, Vds, W_L, k_p, va_p, Vt, polarity=-1, triode_ge=True)
                             
                     elif namelist[mos_device[u]][1] == "n":
                         Vgs = vgs_his[u][-1]
@@ -1054,45 +950,7 @@ def Dc_bias(
                         W_L = width / length
                         
                         # Cutoff
-                        if Vgs < Vt:
-                            #print("cutoff")
-                            a12 = 0
-                            a11 = fast_exp((Vgs - Vt) / 0.0258528413 - 32.2361913) / 0.0258528413
-                            b1 = a11 * 0.0258528413 - a11 * (Vgs)
-                        
-                        # Triode
-                        elif (Vgs - Vt) >= Vds:
-                            #print("triode")
-                            a11 = W_L * k_n * Vds
-                            a12 = W_L * k_n * ((Vgs - Vt) - Vds)
-                            b1 = (
-                                W_L * k_n * ((Vgs - Vt) * Vds - (Vds) ** 2 / 2)
-                                - a11 * Vgs
-                                - a12 * Vds
-                            )
-                        
-                        # Sat
-                        elif (Vgs - Vt) < Vds:
-                            #print("sat")
-                            a11 = (
-                                (1 / 2)
-                                * W_L
-                                * k_n
-                                * (
-                                    2 * (Vgs - Vt) * (1 + 1 / va_n * (Vds - (Vgs - Vt)))
-                                    - 1 / va_n * (Vgs - Vt) ** 2
-                                )
-                            )
-                            a12 = (1 / 2) * W_L * k_n * 1 / va_n * (Vgs - Vt) ** 2
-                            b1 = (
-                                (1 / 2)
-                                * W_L
-                                * k_n
-                                * (Vgs - Vt) ** 2
-                                * (1 + 1 / va_n * (Vds - (Vgs - Vt)))
-                                - a11 * Vgs
-                                - a12 * Vds
-                            )
+                        a11, a12, b1 = mos_linearize(Vgs, Vds, W_L, k_n, va_n, Vt, polarity=1, triode_ge=True)
                     #print(a11," ",a12)
                     if D == "0" and G == "0" and S == "0":
                         
