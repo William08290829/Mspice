@@ -1,5 +1,19 @@
+import math
 import matplotlib.pyplot as plt
 import numpy as np
+
+
+def fast_exp(x):
+    """Float exp used by the device models (replaces sympy.exp, ~100x faster).
+
+    sympy.exp never overflows, but its result was converted to float64 anyway,
+    so returning inf on overflow keeps the old behaviour.
+    """
+    try:
+        return math.exp(x)
+    except OverflowError:
+        return math.inf
+
 def unit_symbol(symbol):
     if isinstance(symbol, (float, int)):
         return float(symbol)

@@ -1,5 +1,6 @@
 from utils import unit_symbol, plot_picture, plot_picture_trans, plot_picture_dc
 import sympy as sp
+from utils import fast_exp
 from mpmath import mp
 import numpy as np
 import matplotlib.pyplot as plt
@@ -363,7 +364,7 @@ def ac_analysis(
                 if Vgs < Vt:
 
                     a12 = 0
-                    a11 = sp.exp((Vgs - Vt) / 0.0258528413 - 32.2361913) / 0.0258528413
+                    a11 = fast_exp((Vgs - Vt) / 0.0258528413 - 32.2361913) / 0.0258528413
                     b1 = -(- a11 * (Vgs))
                 
                 # Triode
@@ -413,7 +414,7 @@ def ac_analysis(
 
                     #print("cutoff")
                     a12 = 0
-                    a11 = sp.exp((Vgs - Vt) / 0.0258528413 - 32.2361913) / 0.0258528413
+                    a11 = fast_exp((Vgs - Vt) / 0.0258528413 - 32.2361913) / 0.0258528413
                     b1 = - a11 * (Vgs)
                 
                 # Triode
@@ -514,8 +515,8 @@ def ac_analysis(
         B = np.array(vectorB_mix)
         Y = linalg.solve_triangular(L, P.T @ B, lower=True)
         X = linalg.solve_triangular(U, Y, lower=False)
-        print("A",A)
-        print("B",B)
+        pass  # print("A",A)
+        pass  # print("B",B)
         # ===============================================
         # 將矩陣及向量清空
         matrixA = np.zeros((matrix_size, matrix_size), dtype=complex)
@@ -782,12 +783,12 @@ def Dc_analysis(
                 else:
                     pass
                 tempa = (
-                    sp.exp(x_0[diode_number] / 0.0258528413 - 32.2361913) / 0.0258528413
+                    fast_exp(x_0[diode_number] / 0.0258528413 - 32.2361913) / 0.0258528413
                 )
                 tempb = (
-                    sp.exp(x_0[diode_number] / 0.0258528413 - 32.2361913)
+                    fast_exp(x_0[diode_number] / 0.0258528413 - 32.2361913)
                     - 10 ** (-14)
-                    - sp.exp(x_0[diode_number] / 0.0258528413 - 32.2361913)
+                    - fast_exp(x_0[diode_number] / 0.0258528413 - 32.2361913)
                     / 0.0258528413
                     * x_0[diode_number]
                 )
@@ -880,15 +881,15 @@ def Dc_analysis(
                 # Cutoff
                 if Vgs < Vt:
                     if(voltage==1.15):
-                        print("cutoff_p",Vgs," ",Vds)
+                        pass  # print("cutoff_p",Vgs," ",Vds)
                     a12 = 0
-                    a11 = sp.exp((Vgs - Vt) / 0.0258528413 - 32.2361913) / 0.0258528413
+                    a11 = fast_exp((Vgs - Vt) / 0.0258528413 - 32.2361913) / 0.0258528413
                     b1 = -(a11 * 0.0258528413 - a11 * (Vgs))
                 
                 # Triode
                 elif (Vgs - Vt) >= Vds:
                     if(voltage==1.15):
-                        print("triode_p",Vgs," ",Vds)
+                        pass  # print("triode_p",Vgs," ",Vds)
                     #print("triode_p",Vgs," ",Vds)
                     a11 = W_L * k_p * Vds
                     a12 = W_L * k_p * ((Vgs - Vt) - Vds)
@@ -901,7 +902,7 @@ def Dc_analysis(
                 # Sat
                 elif (Vgs - Vt) < Vds:
                     if(voltage==1.15):
-                        print("sat_p",Vgs," ",Vds)
+                        pass  # print("sat_p",Vgs," ",Vds)
                     #print("sat_p",Vgs," ",Vds)
                     a11 = (
                         (1 / 2)
@@ -936,17 +937,17 @@ def Dc_analysis(
                 # Cutoff
                 if Vgs <= Vt:
                     if(voltage==1.15):
-                        print("cutoff_n",Vgs," ",Vds)
+                        pass  # print("cutoff_n",Vgs," ",Vds)
                     #print("cutoff")
                     a12 = 0
-                    a11 = sp.exp((Vgs - Vt) / 0.0258528413 - 32.2361913) / 0.0258528413
+                    a11 = fast_exp((Vgs - Vt) / 0.0258528413 - 32.2361913) / 0.0258528413
                     b1 = a11 * 0.0258528413 - a11 * (Vgs)
                 
                 # Triode
                 elif (Vgs - Vt) > Vds:
                     #print("triode")
                     if(voltage==1.15):
-                        print("triode_n",Vgs," ",Vds)
+                        pass  # print("triode_n",Vgs," ",Vds)
                     a11 = W_L * k_n * Vds
                     a12 = W_L * k_n * ((Vgs - Vt) - Vds)
                     b1 = (
@@ -959,7 +960,7 @@ def Dc_analysis(
                 elif (Vgs - Vt) <= Vds:
                     #print("sat")
                     if(voltage==1.15):
-                        print("sat_n",Vgs," ",Vds)
+                        pass  # print("sat_n",Vgs," ",Vds)
                     a11 = (
                         (1 / 2)
                         * W_L
@@ -1310,12 +1311,12 @@ def Dc_analysis(
                     x_klast = x_0his[-1][u]
                     i_temp = (
                         x_0[-1]
-                        * sp.exp(x_klast / 0.0258528413 - 32.2361913)
+                        * fast_exp(x_klast / 0.0258528413 - 32.2361913)
                         / 0.0258528413
-                        + 10 ** (-14) * sp.exp(x_klast / 0.0258528413)
+                        + 10 ** (-14) * fast_exp(x_klast / 0.0258528413)
                         - 10 ** (-14)
                         - 10 ** (-14)
-                        * sp.exp(x_klast / 0.0258528413)
+                        * fast_exp(x_klast / 0.0258528413)
                         / 0.0258528413
                         * x_klast
                     )
@@ -1384,7 +1385,7 @@ def Dc_analysis(
                         
 
                             a12 = 0
-                            a11 = sp.exp((Vgs - Vt) / 0.0258528413 - 32.2361913) / 0.0258528413
+                            a11 = fast_exp((Vgs - Vt) / 0.0258528413 - 32.2361913) / 0.0258528413
                             b1 = -(a11 * 0.0258528413 - a11 * (Vgs))
                         
                         # Triode
@@ -1434,7 +1435,7 @@ def Dc_analysis(
                             #print("cutoff")
 
                             a12 = 0
-                            a11 = sp.exp((Vgs - Vt) / 0.0258528413 - 32.2361913) / 0.0258528413
+                            a11 = fast_exp((Vgs - Vt) / 0.0258528413 - 32.2361913) / 0.0258528413
                             b1 = a11 * 0.0258528413 - a11 * (Vgs)
                         
                         # Triode
@@ -1531,13 +1532,13 @@ def Dc_analysis(
                     # print("node1:" ,place1)
                     # print("node2:" ,place2)
                     tempa = (
-                        sp.exp(x_0[node_pair] / 0.0258528413 - 32.2361913)
+                        fast_exp(x_0[node_pair] / 0.0258528413 - 32.2361913)
                         / 0.0258528413
                     )
                     tempb = (
-                        sp.exp(x_0[node_pair] / 0.0258528413 - 32.2361913)
+                        fast_exp(x_0[node_pair] / 0.0258528413 - 32.2361913)
                         - 10 ** (-14)
-                        - sp.exp(x_0[node_pair] / 0.0258528413 - 32.2361913)
+                        - fast_exp(x_0[node_pair] / 0.0258528413 - 32.2361913)
                         / 0.0258528413
                         * x_0[node_pair]
                     )
@@ -1715,7 +1716,7 @@ def Dc_analysis(
         # print(-result[-1][-1])
         iti_list.append(iti_time)
         if(voltage==1.15):
-            print("1.15: ",X_list[-1][2])
+            pass  # print("1.15: ",X_list[-1][2])
         voltage += V_step
         voltage = round(voltage, 6)  # modify
         

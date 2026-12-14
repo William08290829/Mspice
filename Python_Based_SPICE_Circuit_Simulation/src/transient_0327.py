@@ -263,7 +263,7 @@ def transient_analysis(circuit_name, components, namelist, cmd):
                 tv_nodelist,element2,components,t,time_step,nonlin_namelist,nonlin_nodelist,
                 mos_device_list,mos_device_node,vgs_his,vds_his)
             if(t<=20*10**-6):
-                print(X[-1]," ",t)
+                pass  # print(X[-1]," ",t)
             X_BDF=BDF2(L_pass,element1,nonlin_his_check,matrixA,vectorB,nodelist,
                        C_pass,dic_node,matrix_size,typelist,dic_component,
                        tv_namelist,tv_nodelist,element2,components,t,
@@ -306,7 +306,7 @@ def transient_analysis(circuit_name, components, namelist, cmd):
             L_pass[i][1]=(X[check_current[i]])
         #print("step: ",time_step)
         #time_step=new_time_step
-        print("progress: ",t/end_time*100,"%"," iti times: ",iti_fail)
+        pass  # print("progress: ",t/end_time*100,"%"," iti times: ",iti_fail)
         false_out=0
         if(t>0):
             i_max_diff=0;
@@ -340,7 +340,7 @@ def transient_analysis(circuit_name, components, namelist, cmd):
                 if(max(X_diff)==abs(X_BDF[u]-X[u])):
                     V_max=max(abs(X_BDF[u]),abs(X_BDF[u]))
             if((((max(X_diff)>V_max*10**-3 and max(X_diff)>10**-6) or i_max_diff>=i_max) and t>0 ) and  iti_fail==101 and time_step/10>10**-15):
-                print("fault out",t, " ",time_step," ",max(X_diff)," ",V_max*10**-3)#and iti_fail==100
+                pass  # print("fault out",t, " ",time_step," ",max(X_diff)," ",V_max*10**-3)#and iti_fail==100
                 t-=time_step
                 time_step/=10
                 C_pass=C_pass_temp
@@ -352,7 +352,7 @@ def transient_analysis(circuit_name, components, namelist, cmd):
                 #X_BDF=[]
                 #max(X_diff)<=V_max*10**-3 and i_max_diff<i_max and t>0
             elif( (((max(X_diff)>V_max*10**-3 and max(X_diff)>10**-6)and i_max_diff<i_max and t>0) and iti_fail<=1) and time_step*10<=increment):
-                print("revive time step")
+                pass  # print("revive time step")
                 time_step*=10
         #print(t,"success out")
         if(len(X)==0):

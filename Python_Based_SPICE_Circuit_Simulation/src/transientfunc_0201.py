@@ -2,6 +2,7 @@
 #transient functions
 from utils import unit_symbol, plot_picture,plot_picture_trans,plot_picture_dc
 import sympy as sp
+from utils import fast_exp
 from mpmath import mp
 import numpy as np
 import matplotlib.pyplot as plt
@@ -204,7 +205,7 @@ def step_euler(
                     voltage_gap=(V_table[voltage_ptr+1]-V_table[voltage_ptr])
                     time_gap=time_table[voltage_ptr+1]-time_table[voltage_ptr]
                     voltage_in_variation=V_table[voltage_ptr]+(t-time_table[voltage_ptr])*voltage_gap/time_gap
-                    print(voltage_in_variation)
+                    pass  # print(voltage_in_variation)
                     vectorB_TV[element2-1]+=voltage_in_variation
                 #填入matrixA_TV
                 if(str1=="0"):
@@ -357,7 +358,7 @@ def step_euler(
                     if Vgs < Vt:
                         
                         a12 = 0
-                        a11 = sp.exp((Vgs - Vt) / 0.0258528413 - 32.2361913) / 0.0258528413
+                        a11 = fast_exp((Vgs - Vt) / 0.0258528413 - 32.2361913) / 0.0258528413
                         b1 = -(a11 * 0.0258528413 - a11 * (Vgs))
                     
                     # Triode
@@ -410,7 +411,7 @@ def step_euler(
                         
                         ##print("cutoff")
                         a12 = 0
-                        a11 = sp.exp((Vgs - Vt) / 0.0258528413 - 32.2361913) / 0.0258528413
+                        a11 = fast_exp((Vgs - Vt) / 0.0258528413 - 32.2361913) / 0.0258528413
                         b1 = a11 * 0.0258528413 - a11 * (Vgs)
                     
                     # Triode
@@ -507,7 +508,7 @@ def step_euler(
 #                 print("matrixA",A)
 # =============================================================================
             
-            condition_number=np.linalg.cond(A)
+            # condition_number=np.linalg.cond(A)
             ##print("cond: ",condition_number)
 # =============================================================================
 #             if((condition_number>=10**16 and iti==0) or time_step_new>increment ):
@@ -1020,7 +1021,7 @@ def BDF2(L_pass,element1,nonlin_his,matrixA,vectorB,nodelist,C_pass,
                     voltage_gap=(V_table[voltage_ptr+1]-V_table[voltage_ptr])
                     time_gap=time_table[voltage_ptr+1]-time_table[voltage_ptr]
                     voltage_in_variation=V_table[voltage_ptr]+(t-time_table[voltage_ptr])*voltage_gap/time_gap
-                    print(voltage_in_variation)
+                    pass  # print(voltage_in_variation)
                     vectorB_TV[element2-1]+=voltage_in_variation
                 #填入matrixA_TV
                 if(str1=="0"):
@@ -1178,7 +1179,7 @@ def BDF2(L_pass,element1,nonlin_his,matrixA,vectorB,nodelist,C_pass,
                     if Vgs < Vt:
                         ##print("cutoff_p",Vgs," ",Vds)
                         a12 = 0
-                        a11 = sp.exp((Vgs - Vt) / 0.0258528413 - 32.2361913) / 0.0258528413
+                        a11 = fast_exp((Vgs - Vt) / 0.0258528413 - 32.2361913) / 0.0258528413
                         b1 = -(a11 * 0.0258528413 - a11 * (Vgs))
                     
                     # Triode
@@ -1230,7 +1231,7 @@ def BDF2(L_pass,element1,nonlin_his,matrixA,vectorB,nodelist,C_pass,
                     if Vgs < Vt:
                         ##print("cutoff")
                         a12 = 0
-                        a11 = sp.exp((Vgs - Vt) / 0.0258528413 - 32.2361913) / 0.0258528413
+                        a11 = fast_exp((Vgs - Vt) / 0.0258528413 - 32.2361913) / 0.0258528413
                         b1 = a11 * 0.0258528413 - a11 * (Vgs)
                     
                     # Triode
@@ -1322,7 +1323,7 @@ def BDF2(L_pass,element1,nonlin_his,matrixA,vectorB,nodelist,C_pass,
             A=np.array(matrixA_mix,dtype=float)
             ##print("matrixA",A)
             
-            condition_number=np.linalg.cond(A)
+            # condition_number=np.linalg.cond(A)
             ##print("cond: ",condition_number)
 # =============================================================================
 #             if((condition_number>=10**16 and iti==0) or time_step_new>increment ):

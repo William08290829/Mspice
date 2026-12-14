@@ -1,5 +1,6 @@
 from utils import unit_symbol, plot_picture, plot_picture_trans, plot_picture_dc
 import sympy as sp
+from utils import fast_exp
 from mpmath import mp
 import numpy as np
 import matplotlib.pyplot as plt
@@ -67,7 +68,7 @@ def Dc_bias(
     first_print_maxtrix = True
     while  partial <100:
         partial+=1
-        print("biasing: ",partial/100*100)
+        pass  # print("biasing: ",partial/100*100)
         vectorB_mos = np.zeros(matrix_size)
         matrixA_mos = np.zeros((matrix_size, matrix_size))
         iti_time = 0
@@ -171,10 +172,10 @@ def Dc_bias(
                     #vectorB[element2 - 1] += components[i].pulse[0]*(partial/1000)
                     if(components[i].pulse[2] == 0):    
                         vectorB[element2 - 1] += components[i].pulse[0]*(partial/100)
-                        print("V2",components[i].pulse[1]*(partial/100))
+                        pass  # print("V2",components[i].pulse[1]*(partial/100))
                     else:
                         vectorB[element2 - 1] += components[i].pulse[0]*(partial/100)
-                        print("V1",components[i].pulse[0]*(partial/100))
+                        pass  # print("V1",components[i].pulse[0]*(partial/100))
                 elif(len(components[i].pwl)>0):
                     vectorB[element2 - 1]+=components[i].pwl[0][1]*partial/100
                 else:
@@ -235,12 +236,12 @@ def Dc_bias(
                 else:
                     pass
                 tempa = (
-                    sp.exp(x_0[diode_number] / 0.0258528413 - 32.2361913) / 0.0258528413
+                    fast_exp(x_0[diode_number] / 0.0258528413 - 32.2361913) / 0.0258528413
                 )
                 tempb = (
-                    sp.exp(x_0[diode_number] / 0.0258528413 - 32.2361913)
+                    fast_exp(x_0[diode_number] / 0.0258528413 - 32.2361913)
                     - 10 ** (-14)
-                    - sp.exp(x_0[diode_number] / 0.0258528413 - 32.2361913)
+                    - fast_exp(x_0[diode_number] / 0.0258528413 - 32.2361913)
                     / 0.0258528413
                     * x_0[diode_number]
                 )
@@ -327,7 +328,7 @@ def Dc_bias(
                 G = mos_node[u][1]
                 S = mos_node[u][2]
                 B = mos_node[u][3]
-                print(u," G: ",G,"D: ",D,"S: ",S)
+                pass  # print(u," G: ",G,"D: ",D,"S: ",S)
                 vector_check = linalg.solve_triangular(U, Y, lower=False)
                 #print("firstTime_A:", A)
                 #print("firstTime_B:", B)
@@ -477,7 +478,7 @@ def Dc_bias(
                 if Vgs < Vt:
                     #print("cutoff_p",Vgs," ",Vds)
                     a12 = 0
-                    a11 = sp.exp((Vgs - Vt) / 0.0258528413 - 32.2361913) / 0.0258528413
+                    a11 = fast_exp((Vgs - Vt) / 0.0258528413 - 32.2361913) / 0.0258528413
                     b1 = -(a11 * 0.0258528413 - a11 * (Vgs))
                 
                 # Triode
@@ -528,7 +529,7 @@ def Dc_bias(
                 if Vgs < Vt:
                     #print("cutoff")
                     a12 = 0
-                    a11 = sp.exp((Vgs - Vt) / 0.0258528413 - 32.2361913) / 0.0258528413
+                    a11 = fast_exp((Vgs - Vt) / 0.0258528413 - 32.2361913) / 0.0258528413
                     b1 = a11 * 0.0258528413 - a11 * (Vgs)
                 
                 # Triode
@@ -900,12 +901,12 @@ def Dc_bias(
                     x_klast = x_0his[-1][u]
                     i_temp = (
                         x_0[-1]
-                        * sp.exp(x_klast / 0.0258528413 - 32.2361913)
+                        * fast_exp(x_klast / 0.0258528413 - 32.2361913)
                         / 0.0258528413
-                        + 10 ** (-14) * sp.exp(x_klast / 0.0258528413)
+                        + 10 ** (-14) * fast_exp(x_klast / 0.0258528413)
                         - 10 ** (-14)
                         - 10 ** (-14)
-                        * sp.exp(x_klast / 0.0258528413)
+                        * fast_exp(x_klast / 0.0258528413)
                         / 0.0258528413
                         * x_klast
                     )
@@ -997,7 +998,7 @@ def Dc_bias(
                             
                         
                             a12 = 0
-                            a11 = sp.exp((Vgs - Vt) / 0.0258528413 - 32.2361913) / 0.0258528413
+                            a11 = fast_exp((Vgs - Vt) / 0.0258528413 - 32.2361913) / 0.0258528413
                             b1 = -(a11 * 0.0258528413 - a11 * (Vgs))
                         
                         # Triode
@@ -1046,7 +1047,7 @@ def Dc_bias(
                         if Vgs < Vt:
                             #print("cutoff")
                             a12 = 0
-                            a11 = sp.exp((Vgs - Vt) / 0.0258528413 - 32.2361913) / 0.0258528413
+                            a11 = fast_exp((Vgs - Vt) / 0.0258528413 - 32.2361913) / 0.0258528413
                             b1 = a11 * 0.0258528413 - a11 * (Vgs)
                         
                         # Triode
@@ -1149,13 +1150,13 @@ def Dc_bias(
                     # print("node1:" ,place1)
                     # print("node2:" ,place2)
                     tempa = (
-                        sp.exp(x_0[node_pair] / 0.0258528413 - 32.2361913)
+                        fast_exp(x_0[node_pair] / 0.0258528413 - 32.2361913)
                         / 0.0258528413
                     )
                     tempb = (
-                        sp.exp(x_0[node_pair] / 0.0258528413 - 32.2361913)
+                        fast_exp(x_0[node_pair] / 0.0258528413 - 32.2361913)
                         - 10 ** (-14)
-                        - sp.exp(x_0[node_pair] / 0.0258528413 - 32.2361913)
+                        - fast_exp(x_0[node_pair] / 0.0258528413 - 32.2361913)
                         / 0.0258528413
                         * x_0[node_pair]
                     )
@@ -1182,7 +1183,7 @@ def Dc_bias(
                 #print(x_0his)
                 x_0 = []
                 x_0his = []
-                print(iti_time,end=" ")
+                pass  # print(iti_time,end=" ")
                 # result.append(X_list[-1])
                 #print("end_iti 1: ",vgs_his)
                 for u in range(len(mos_node)):
