@@ -37,8 +37,18 @@ class Current(ComponentBase):
     dc: float = 0.0
     pulse: list[float] = [0.0] * 8
     sin: list[float] = [0.0] * 6
+    pwl: list[tuple[float, float]] = []
+    r: float = 0.0
+    td: float = 0.0
 
-    @field_validator("ac", "dc", mode="before")
+    @field_validator("pwl", mode="before")
+    @classmethod
+    def pwl_unit_conversion(
+        cls, pwl: list[tuple[float, float]]
+    ) -> list[tuple[float, float]]:
+        return [(unit_symbol(t), unit_symbol(v)) for t, v in pwl]
+
+    @field_validator("ac", "dc", "r", "td", mode="before")
     @classmethod
     def unit_conversion(cls, v: float) -> float:
         return unit_symbol(v)

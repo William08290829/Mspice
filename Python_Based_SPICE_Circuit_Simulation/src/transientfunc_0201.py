@@ -2,7 +2,7 @@
 #transient functions
 from utils import unit_symbol, plot_picture,plot_picture_trans,plot_picture_dc
 import sympy as sp
-from utils import fast_exp
+from utils import fast_exp, sin_value, source_value
 from mpmath import mp
 import numpy as np
 import matplotlib.pyplot as plt
@@ -96,29 +96,19 @@ def step_euler(
         #填入電流源的stamp
         #無須填入矩陣A的部分
         #僅填入vectorB
-        elif(typelist[comp_number]=='I'):#暫時先不動，之後要改
-            #用兩個str容器裝nodename
-            str1=nodelist[i][0]
-            str2=nodelist[i][1]
-            #用place去找dic中nodename對應值
+        elif(typelist[comp_number]=='I'):
+            # Was: indexed nodelist/components with the tv-list index i (wrong element),
+            # compared the sin list to 0, and accumulated into the persistent vectorB.
+            str1=tv_nodelist[i][0]
+            str2=tv_nodelist[i][1]
             place1=dic_node[str1]
             place2=dic_node[str2]
-            if(components[i].sin!=0):
-                if(str1=="0"):
-                    vectorB[place2-1]+=components[i].sin*np.sin(t*radiant)
-                elif(str2=="0"):
-                    vectorB[place1-1]-=components[i].sin*np.sin(t*radiant)  
-                else:
-                    vectorB[place2-1]+=components[i].sin*np.sin(t*radiant)
-                    vectorB[place1-1]-=components[i].sin*np.sin(t*radiant)
-            else:
-                if(str1=="0"):
-                    vectorB[place2-1]+=components[i].dc
-                elif(str2=="0"):
-                    vectorB[place1-1]-=components[i].dc   
-                else:
-                    vectorB[place2-1]+=components[i].dc
-                    vectorB[place1-1]-=components[i].dc
+            # SPICE convention: current flows n+ -> source -> n-, i.e. into node n-
+            cur=source_value(components[comp_number],t)
+            if(str1!="0"):
+                vectorB_TV[place1-1]-=cur
+            if(str2!="0"):
+                vectorB_TV[place2-1]+=cur
         #填入電壓源的stamp
         #須填入矩陣A的部分
         #同時填入vectorB
@@ -140,7 +130,7 @@ def step_euler(
                 delay=components[comp_number].sin[3]
                 damp=components[comp_number].sin[4]
                 phase=components[comp_number].sin[5]
-                vectorB_TV[element2-1]+=amp*np.sin(t*rads+phase)+voff
+                vectorB_TV[element2-1]+=sin_value(components[comp_number].sin,t)  # was amp*sin(t*rads+phase)+voff: ignored TD/THETA, PHASE in rad
                 #填入matrixA_TV
                 if(str1=="0"):
                     matrixA_TV[element2-1][place2-1]-=1
@@ -919,29 +909,19 @@ def BDF2(L_pass,element1,nonlin_his,matrixA,vectorB,nodelist,C_pass,
         #填入電流源的stamp
         #無須填入矩陣A的部分
         #僅填入vectorB
-        elif(typelist[comp_number]=='I'):#暫時先不動，之後要改
-            #用兩個str容器裝nodename
-            str1=nodelist[i][0]
-            str2=nodelist[i][1]
-            #用place去找dic中nodename對應值
+        elif(typelist[comp_number]=='I'):
+            # Was: indexed nodelist/components with the tv-list index i (wrong element),
+            # compared the sin list to 0, and accumulated into the persistent vectorB.
+            str1=tv_nodelist[i][0]
+            str2=tv_nodelist[i][1]
             place1=dic_node[str1]
             place2=dic_node[str2]
-            if(components[i].sin!=0):
-                if(str1=="0"):
-                    vectorB[place2-1]+=components[i].sin*np.sin(t*radiant)
-                elif(str2=="0"):
-                    vectorB[place1-1]-=components[i].sin*np.sin(t*radiant)  
-                else:
-                    vectorB[place2-1]+=components[i].sin*np.sin(t*radiant)
-                    vectorB[place1-1]-=components[i].sin*np.sin(t*radiant)
-            else:
-                if(str1=="0"):
-                    vectorB[place2-1]+=components[i].dc
-                elif(str2=="0"):
-                    vectorB[place1-1]-=components[i].dc   
-                else:
-                    vectorB[place2-1]+=components[i].dc
-                    vectorB[place1-1]-=components[i].dc
+            # SPICE convention: current flows n+ -> source -> n-, i.e. into node n-
+            cur=source_value(components[comp_number],t)
+            if(str1!="0"):
+                vectorB_TV[place1-1]-=cur
+            if(str2!="0"):
+                vectorB_TV[place2-1]+=cur
         #填入電壓源的stamp
         #須填入矩陣A的部分
         #同時填入vectorB
@@ -965,7 +945,7 @@ def BDF2(L_pass,element1,nonlin_his,matrixA,vectorB,nodelist,C_pass,
                 delay=components[comp_number].sin[3]
                 damp=components[comp_number].sin[4]
                 phase=components[comp_number].sin[5]
-                vectorB_TV[element2-1]+=amp*np.sin(t*rads+phase)+voff
+                vectorB_TV[element2-1]+=sin_value(components[comp_number].sin,t)  # was amp*sin(t*rads+phase)+voff: ignored TD/THETA, PHASE in rad
                 #填入matrixA_TV
                 if(str1=="0"):
                     matrixA_TV[element2-1][place2-1]-=1

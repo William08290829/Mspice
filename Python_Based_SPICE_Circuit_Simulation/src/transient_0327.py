@@ -219,7 +219,12 @@ def transient_analysis(circuit_name, components, namelist, cmd):
     object_source="non"
     X0=[]
     start_V=0
-    if(len(mos_device_list)!=0):
+    # DC operating point as the initial state. Was MOS-only, so linear/diode circuits
+    # started with every capacitor at 0 V (like SPICE's UIC). With the BDF2 driver,
+    # do it whenever there is state to initialise; the legacy euler loop keeps the old rule.
+    need_op = len(mos_device_list)!=0 or (TRAN_METHOD != "euler" and (C_total+L_total)>0)
+    if(need_op):
+        diode_init=nonlin_his
         nonlin_his,vds_his,vgs_his,C_pass,L_pass,X0=Dc_bias(
             templist,
             element2,
@@ -242,6 +247,14 @@ def transient_analysis(circuit_name, components, namelist, cmd):
             L_pass
         )
         print("time ",0,"voltage on cap: ",C_pass)
+        # Dc_bias returns diode voltages as a flat list (possibly mpmath numbers);
+        # step_euler expects [[v], ...]
+        if len(nonlin_namelist)==0:
+            nonlin_his=[]
+        elif len(nonlin_his)==len(nonlin_namelist) and not isinstance(nonlin_his[0], list):
+            nonlin_his=[[float(v)] for v in nonlin_his]
+        elif not (len(nonlin_his)==len(nonlin_namelist) and isinstance(nonlin_his[0], list)):
+            nonlin_his=diode_init
     #print(vds_his,vgs_his,nonlin_his)
     #t+=time_step
     if TRAN_METHOD != "euler":

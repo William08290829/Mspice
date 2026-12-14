@@ -1,6 +1,6 @@
 from utils import unit_symbol, plot_picture, plot_picture_trans, plot_picture_dc
 import sympy as sp
-from utils import fast_exp
+from utils import fast_exp, sin_value, source_value
 from mpmath import mp
 import numpy as np
 import matplotlib.pyplot as plt
@@ -120,8 +120,9 @@ def Dc_bias(
                 # 用place去找dic中nodename對應值
                 place1 = dic_node[str1]
                 place2 = dic_node[str2]
-                value = components[i].dc
-                if components[i].dc != 0:
+                # transient initial point: use the waveform value at t=0
+                value = source_value(components[i], 0.0) if object_source == "non" else components[i].dc
+                if value != 0:
                     if namelist[i] != object_source:
                         if str1 == "0":
                             vectorB[place2 - 1] += value*partial/100
@@ -167,6 +168,9 @@ def Dc_bias(
                         vectorB[element2 - 1] += 0
                 elif namelist[i] == object_source:
                     vectorB[element2 - 1] += start_V*(partial/100)
+                elif components[i].sin[1] != 0 and object_source == "non":
+                    # transient initial point: SIN at t=0 is VO + VA*sin(PHASE)
+                    vectorB[element2 - 1] += sin_value(components[i].sin, 0.0)*(partial/100)
                 elif (components[i].pulse[6] != 0 ):
                     #print("V2",components[i].pulse[1]*(partial/1000))
                     #vectorB[element2 - 1] += components[i].pulse[0]*(partial/1000)
@@ -938,8 +942,12 @@ def Dc_bias(
                     ptr_max_vgs=u
                 if(max_vds_diff==vds_diff[u]):
                     ptr_max_vds=u
-            v_max_vgs=max(abs(vgs_his[ptr_max_vgs][1]),abs(vgs_his[ptr_max_vgs][1]))
-            v_max_vds=max(abs(vds_his[ptr_max_vds][1]),abs(vds_his[ptr_max_vds][1]))
+            if len(vgs_his)!=0:  # diode-only circuits have no MOS history
+                v_max_vgs=max(abs(vgs_his[ptr_max_vgs][1]),abs(vgs_his[ptr_max_vgs][1]))
+                v_max_vds=max(abs(vds_his[ptr_max_vds][1]),abs(vds_his[ptr_max_vds][1]))
+            else:
+                v_max_vgs=0
+                v_max_vds=0
             #print(max(vgs_diff)," x ",max(vds_diff)," ",iti)
 # =============================================================================
 #             if((iti==0 or modified==1 or max(non_diff)>10**(-6) or 

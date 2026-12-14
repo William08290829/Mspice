@@ -46,10 +46,13 @@ def source_breakpoints(components, typelist, end_time):
     """Times where a source waveform has a corner (PULSE edges, PWL points)."""
     bps = set()
     for c, typ in zip(components, typelist):
-        if typ != "V":
+        if typ not in ("V", "I"):
             continue
-        if getattr(c, "sin", [0, 0])[1] != 0:
-            continue  # smooth; step_euler checks sin before pulse/pwl
+        sin = getattr(c, "sin", [0.0] * 6)
+        if sin[1] != 0:  # step_euler checks sin before pulse/pwl
+            if 0 < sin[3] <= end_time:
+                bps.add(sin[3])  # SIN switches on at TD
+            continue
         pulse = getattr(c, "pulse", None)
         if pulse is not None and pulse[6] != 0:
             _v1, _v2, td, tr, tf, pw, per = pulse[:7]
