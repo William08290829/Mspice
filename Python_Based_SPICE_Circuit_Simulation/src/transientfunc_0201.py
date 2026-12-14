@@ -12,7 +12,10 @@ def step_euler(
     L_pass,element1,nonlin_his,matrixA,vectorB,nodelist,C_pass,dic_node
     ,matrix_size,typelist,dic_component,tv_namelist,
     tv_nodelist,element2,components,t,time_step,nonlin_namelist,nonlin_nodelist,
-    mos_device_list,mos_device_node,vgs_his,vds_his):    
+    mos_device_list,mos_device_node,vgs_his,vds_his,coeffs=None):
+    # coeffs=(a0,a1,a2): x'(t_{n+1}) ~= (a0*x_{n+1} - a1*x_n + a2*x_{n-1}) / h
+    # None keeps the original Backward-Euler arithmetic bit-for-bit.
+    # (1,1,0) is Backward Euler; variable-step BDF2 comes from bdf2_coeffs().
     checknode=[]
     check_current=[]
     C_pointer=0
@@ -66,23 +69,29 @@ def step_euler(
             comp_number=dic_component[tv_namelist[i]]
             value=components[comp_number].value
             checknode.append([str1,str2])
-            if(str1=="0"):
-                matrixA_TV[place2-1][place2-1]+=value/time_step
-            elif(str2=="0"):
-                matrixA_TV[place1-1][place1-1]+=value/time_step
+            if coeffs is None:
+                geq=value/time_step
+                ieq=C_pass[C_pointer][-1]*value/time_step
             else:
-                matrixA_TV[place1-1][place1-1]+=value/time_step
-                matrixA_TV[place1-1][place2-1]-=value/time_step
-                matrixA_TV[place2-1][place1-1]-=value/time_step
-                matrixA_TV[place2-1][place2-1]+=value/time_step
+                geq=value*coeffs[0]/time_step
+                ieq=value*(coeffs[1]*C_pass[C_pointer][-1]-coeffs[2]*C_pass[C_pointer][0])/time_step
             if(str1=="0"):
-                vectorB_TV[place2-1]-=C_pass[C_pointer][-1]*value/time_step
+                matrixA_TV[place2-1][place2-1]+=geq
+            elif(str2=="0"):
+                matrixA_TV[place1-1][place1-1]+=geq
+            else:
+                matrixA_TV[place1-1][place1-1]+=geq
+                matrixA_TV[place1-1][place2-1]-=geq
+                matrixA_TV[place2-1][place1-1]-=geq
+                matrixA_TV[place2-1][place2-1]+=geq
+            if(str1=="0"):
+                vectorB_TV[place2-1]-=ieq
             elif(str2=="0"):
                 #print(C_pass[C_pointer])
-                vectorB_TV[place1-1]+=C_pass[C_pointer][-1]*value/time_step
+                vectorB_TV[place1-1]+=ieq
             else:
-                vectorB_TV[place1-1]+=C_pass[C_pointer][-1]*value/time_step
-                vectorB_TV[place2-1]-=C_pass[C_pointer][-1]*value/time_step
+                vectorB_TV[place1-1]+=ieq
+                vectorB_TV[place2-1]-=ieq
             C_pointer+=1
         #填入電流源的stamp
         #無須填入矩陣A的部分
@@ -249,24 +258,30 @@ def step_euler(
             comp_number=dic_component[tv_namelist[i]]
             value=components[comp_number].value
             check_current.append(element2-1)
+            if coeffs is None:
+                req=value/time_step
+                veq=L_pass[L_pointer][-1]*value/time_step
+            else:
+                req=value*coeffs[0]/time_step
+                veq=value*(coeffs[1]*L_pass[L_pointer][-1]-coeffs[2]*L_pass[L_pointer][0])/time_step
             #填入matrixA
             if(str1=="0"):
                 matrixA_TV[element2-1][place2-1]-=1
                 matrixA_TV[place2-1][element2-1]-=1
-                matrixA_TV[element2-1][element2-1]-=value/time_step
-                vectorB_TV[element2-1]-=L_pass[L_pointer][-1]*value/time_step
+                matrixA_TV[element2-1][element2-1]-=req
+                vectorB_TV[element2-1]-=veq
             elif(str2=="0"):
                 matrixA_TV[element2-1][place1-1]+=1
                 matrixA_TV[place1-1][element2-1]+=1 
-                matrixA_TV[element2-1][element2-1]-=value/time_step
-                vectorB_TV[element2-1]-=L_pass[L_pointer][-1]*value/time_step
+                matrixA_TV[element2-1][element2-1]-=req
+                vectorB_TV[element2-1]-=veq
             else:
                 matrixA_TV[element2-1][place1-1]+=1
                 matrixA_TV[element2-1][place2-1]-=1
                 matrixA_TV[place1-1][element2-1]+=1
                 matrixA_TV[place2-1][element2-1]-=1
-                matrixA_TV[element2-1][element2-1]-=value/time_step
-                vectorB_TV[element2-1]-=L_pass[L_pointer][-1]*value/time_step
+                matrixA_TV[element2-1][element2-1]-=req
+                vectorB_TV[element2-1]-=veq
             L_pointer+=1
         else:
             continue

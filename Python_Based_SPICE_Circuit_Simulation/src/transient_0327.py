@@ -2,6 +2,7 @@ from utils import unit_symbol, plot_picture,plot_picture_trans
 # from new_parser import parse
 from new_parser import parse
 from transientfunc_0201 import step_euler,BDF2
+from transient_lte import run_bdf2
 from dc_bias import Dc_bias
 #from dc_biasing import Dc_bias
 import os
@@ -11,7 +12,11 @@ from scipy import linalg
 from mpmath import mp
 import matplotlib.pyplot as plt
 
-# Step-size error estimator: "predictor" (default, cheap) or "bdf2" (original).
+# Transient method: "bdf2" (default; variable-step BDF2 with LTE control, see
+# transient_lte.py) or "euler" (original fixed-step Backward-Euler loop below).
+TRAN_METHOD = os.environ.get("MSPICE_TRAN_METHOD", "bdf2")
+
+# Step-size error estimator (euler loop only): "predictor" (default, cheap) or "bdf2" (original).
 ERROR_ESTIMATOR = os.environ.get("MSPICE_ERROR_ESTIMATOR", "predictor")
 
 
@@ -184,7 +189,7 @@ def transient_analysis(circuit_name, components, namelist, cmd):
         value=components[comp_number].value
         #print(value)
         if(str1=="0"):
-            matrixA[place2-1][place2-1]+=value
+            matrixA[place2-1][place2-1]+=(1/value)  # was +=value (bug when node1 is ground)
         elif(str2=="0"):
             matrixA[place1-1][place1-1]+=(1/value)
         else:
@@ -239,6 +244,19 @@ def transient_analysis(circuit_name, components, namelist, cmd):
         print("time ",0,"voltage on cap: ",C_pass)
     #print(vds_his,vgs_his,nonlin_his)
     #t+=time_step
+    if TRAN_METHOD != "euler":
+        x, result = run_bdf2(
+            L_pass=L_pass, element1=element1, nonlin_his=nonlin_his, matrixA=matrixA,
+            vectorB=vectorB, nodelist=nodelist, C_pass=C_pass, dic_node=dic_node,
+            matrix_size=matrix_size, typelist=typelist, dic_component=dic_component,
+            tv_namelist=tv_namelist, tv_nodelist=tv_nodelist, element2=element2,
+            components=components, nonlin_namelist=nonlin_namelist,
+            nonlin_nodelist=nonlin_nodelist, mos_device_list=mos_device_list,
+            mos_device_node=mos_device_node, vgs_his=vgs_his, vds_his=vds_his,
+            increment=increment, end_time=end_time)
+        plot_picture_trans(templist,namelist,result,cmd,x,circuit_name)
+        return
+
     X_hist=[]
     while (t <= end_time):
         C_pass_temp=C_pass
