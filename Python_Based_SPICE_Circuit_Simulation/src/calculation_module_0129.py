@@ -631,7 +631,12 @@ def Dc_analysis(
     firstTime = True
     first_print_maxtrix = True
 
-    while voltage != end_V :
+    # Points start, start+step, ... up to and including end (as SPICE does).
+    # Was `while voltage != end_V`: skipped the end point, and never terminated
+    # when the step does not divide the range (e.g. 0 to 1 step 0.3).
+    n_points = int(np.floor((end_V - start_V) / V_step + 1e-9)) + 1
+    sweep_k = 0
+    while sweep_k < n_points :
         #print(voltage)
         vectorB_mos = np.zeros(matrix_size)
         matrixA_mos = np.zeros((matrix_size, matrix_size))
@@ -1717,8 +1722,8 @@ def Dc_analysis(
         iti_list.append(iti_time)
         if(voltage==1.15):
             pass  # print("1.15: ",X_list[-1][2])
-        voltage += V_step
-        voltage = round(voltage, 6)  # modify
+        sweep_k += 1
+        voltage = round(start_V + sweep_k * V_step, 12)  # no accumulated rounding error
         
         X_list = []
         element2 = temp12
