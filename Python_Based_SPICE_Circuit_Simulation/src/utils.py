@@ -1,3 +1,4 @@
+import functools
 import math
 import matplotlib.pyplot as plt
 import numpy as np
@@ -14,7 +15,10 @@ def fast_exp(x):
     except OverflowError:
         return math.inf
 
+@functools.lru_cache(maxsize=4096)
 def unit_symbol(symbol):
+    """Parse a SPICE number with unit suffix. Cached: device models call it
+    for W/L on every Newton iteration."""
     if isinstance(symbol, (float, int)):
         return float(symbol)
     unit = {

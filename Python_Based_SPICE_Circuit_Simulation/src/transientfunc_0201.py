@@ -766,10 +766,12 @@ def step_euler(
                 vds_diff=[0]
             ptr_max_vgs=0
             ptr_max_vds=0
+            max_vgs_diff=max(vgs_diff)  # hoisted out of the loop (was O(n^2))
+            max_vds_diff=max(vds_diff)
             for u in range(len(vgs_diff)):
-                if(max(vgs_diff)==vgs_diff[u]):
+                if(max_vgs_diff==vgs_diff[u]):
                     ptr_max_vgs=u
-                if(max(vds_diff)==vds_diff[u]):
+                if(max_vds_diff==vds_diff[u]):
                     ptr_max_vds=u
             v_max_vgs=0
             v_max_vds=0
@@ -1580,10 +1582,12 @@ def BDF2(L_pass,element1,nonlin_his,matrixA,vectorB,nodelist,C_pass,
                 vds_diff=[0]
             ptr_max_vgs=0
             ptr_max_vds=0
+            max_vgs_diff=max(vgs_diff)  # hoisted out of the loop (was O(n^2))
+            max_vds_diff=max(vds_diff)
             for u in range(len(vgs_diff)):
-                if(max(vgs_diff)==vgs_diff[u]):
+                if(max_vgs_diff==vgs_diff[u]):
                     ptr_max_vgs=u
-                if(max(vds_diff)==vds_diff[u]):
+                if(max_vds_diff==vds_diff[u]):
                     ptr_max_vds=u
             v_max_vgs=0
             v_max_vds=0

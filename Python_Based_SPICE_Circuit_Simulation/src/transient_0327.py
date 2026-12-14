@@ -4,11 +4,29 @@ from new_parser import parse
 from transientfunc_0201 import step_euler,BDF2
 from dc_bias import Dc_bias
 #from dc_biasing import Dc_bias
+import os
 import numpy as np
 import sympy as sp
 from scipy import linalg
 from mpmath import mp
 import matplotlib.pyplot as plt
+
+# Step-size error estimator: "predictor" (default, cheap) or "bdf2" (original).
+ERROR_ESTIMATOR = os.environ.get("MSPICE_ERROR_ESTIMATOR", "predictor")
+
+
+def _predict(X_hist, t):
+    """Linearly extrapolate the solution at time t from the last two accepted points."""
+    if not X_hist:
+        return None
+    t1, X1 = X_hist[-1]
+    if len(X_hist) < 2 or t <= t1:
+        return X1
+    t0, X0 = X_hist[-2]
+    if t1 <= t0:
+        return X1
+    return X1 + (X1 - X0) * ((t - t1) / (t1 - t0))
+
 
 def transient_analysis(circuit_name, components, namelist, cmd):
     typelist=[c.type_ for c in components]
@@ -221,6 +239,7 @@ def transient_analysis(circuit_name, components, namelist, cmd):
         print("time ",0,"voltage on cap: ",C_pass)
     #print(vds_his,vgs_his,nonlin_his)
     #t+=time_step
+    X_hist=[]
     while (t <= end_time):
         C_pass_temp=C_pass
         L_pass_temp=L_pass
@@ -264,11 +283,18 @@ def transient_analysis(circuit_name, components, namelist, cmd):
                 mos_device_list,mos_device_node,vgs_his,vds_his)
             if(t<=20*10**-6):
                 pass  # print(X[-1]," ",t)
-            X_BDF=BDF2(L_pass,element1,nonlin_his_check,matrixA,vectorB,nodelist,
-                       C_pass,dic_node,matrix_size,typelist,dic_component,
-                       tv_namelist,tv_nodelist,element2,components,t,
-                       time_step,nonlin_namelist,nonlin_nodelist
-                       ,mos_device_list,mos_device_node,vgs_his_check,vds_his_check)
+            if ERROR_ESTIMATOR == "bdf2":
+                # Original estimator: a second full Newton solve with BDF2.
+                X_BDF=BDF2(L_pass,element1,nonlin_his_check,matrixA,vectorB,nodelist,
+                           C_pass,dic_node,matrix_size,typelist,dic_component,
+                           tv_namelist,tv_nodelist,element2,components,t,
+                           time_step,nonlin_namelist,nonlin_nodelist
+                           ,mos_device_list,mos_device_node,vgs_his_check,vds_his_check)
+            else:
+                # Predictor estimator: linear extrapolation from the last two
+                # accepted solutions. |X - X_pred| is O(h^2) like |BDF2 - Euler|,
+                # but costs no extra Newton solve.
+                X_BDF=_predict(X_hist,t)
             #X_BDF,check_current,checknode,nonlin_his=BDF2(L_pass,element1,nonlin_his,matrixA,vectorB,nodelist,C_pass,dic_node,matrix_size,typelist,dic_component,tv_namelist,tv_nodelist,element2,components,t,time_step,nonlin_namelist,nonlin_nodelist)
         #迭帶運算
     #===============================================
@@ -336,8 +362,9 @@ def transient_analysis(circuit_name, components, namelist, cmd):
                     i_max=max(abs(X_BDF[element2]),abs((X[element2])))
                 element2+=1
             element2=temp2
+            max_X_diff=max(X_diff)  # hoisted out of the loop (was O(n^2))
             for u in range(len(X_BDF)):
-                if(max(X_diff)==abs(X_BDF[u]-X[u])):
+                if(max_X_diff==abs(X_BDF[u]-X[u])):
                     V_max=max(abs(X_BDF[u]),abs(X_BDF[u]))
             if((((max(X_diff)>V_max*10**-3 and max(X_diff)>10**-6) or i_max_diff>=i_max) and t>0 ) and  iti_fail==101 and time_step/10>10**-15):
                 pass  # print("fault out",t, " ",time_step," ",max(X_diff)," ",V_max*10**-3)#and iti_fail==100
@@ -357,6 +384,13 @@ def transient_analysis(circuit_name, components, namelist, cmd):
         #print(t,"success out")
         if(len(X)==0):
             continue
+        # keep the last two accepted (t, X) for the predictor estimator
+        if X_hist and t<=X_hist[-1][0]:
+            X_hist[-1]=(t,np.array(X,dtype=float))
+        else:
+            X_hist.append((t,np.array(X,dtype=float)))
+            if len(X_hist)>2:
+                X_hist.pop(0)
         #畫圖用的x矩陣加入當下頻率值
         #存入上一個值
         
