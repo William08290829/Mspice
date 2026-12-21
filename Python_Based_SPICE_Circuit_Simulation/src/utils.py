@@ -1,6 +1,76 @@
+import functools
+import math
 import matplotlib.pyplot as plt
 import numpy as np
+
+
+def fast_exp(x):
+    """Float exp used by the device models (replaces sympy.exp, ~100x faster).
+
+    sympy.exp never overflows, but its result was converted to float64 anyway,
+    so returning inf on overflow keeps the old behaviour.
+    """
+    try:
+        return math.exp(x)
+    except OverflowError:
+        return math.inf
+
+def sin_value(sin, t):
+    """SPICE SIN(VO VA FREQ TD THETA PHASE), PHASE in degrees (matches ngspice):
+    t < TD : VO + VA*sin(PHASE)
+    t >= TD: VO + VA*exp(-THETA*(t-TD))*sin(2*pi*FREQ*(t-TD) + PHASE)
+    With TD=THETA=PHASE=0 this is bit-identical to the old amp*sin(t*rads)+voff.
+    """
+    voff, amp, freq, td, theta, phase = sin[:6]
+    ph = phase * math.pi / 180
+    if t < td:
+        return voff + amp * math.sin(ph)
+    damp = math.exp(-theta * (t - td)) if theta else 1.0
+    return amp * np.sin((t - td) * (freq * 2 * np.pi) + ph) * damp + voff
+
+
+def pulse_value(pulse, t):
+    """PULSE(V1 V2 TD TR TF PW PER), same piecewise rules as step_euler's voltage source."""
+    V1, V2, TD, TR, TF, PW, PER = pulse[:7]
+    T_in_PER = (t - TD) % PER
+    if t <= TD or T_in_PER == 0:
+        return V1
+    if T_in_PER < TR:
+        return V1 + (V2 - V1) * T_in_PER / TR
+    if T_in_PER < TR + PW:
+        return V2
+    if T_in_PER < TR + PW + TF:
+        return V2 + (V1 - V2) / TF * (T_in_PER - TR - PW)
+    return V1
+
+
+def pwl_value(pwl, t):
+    """Piecewise-linear table [(t, v), ...], held constant after the last point."""
+    if t >= pwl[-1][0]:
+        return pwl[-1][1]
+    if t <= pwl[0][0]:
+        return pwl[0][1]
+    for (t0, v0), (t1, v1) in zip(pwl, pwl[1:]):
+        if t < t1:
+            return v0 if t1 == t0 else v0 + (t - t0) * (v1 - v0) / (t1 - t0)
+    return pwl[-1][1]
+
+
+def source_value(comp, t):
+    """Value of an independent V/I source at time t (SIN > PULSE > PWL > DC, as in step_euler)."""
+    if comp.sin[1] != 0:
+        return sin_value(comp.sin, t)
+    if comp.pulse[6] != 0:
+        return pulse_value(comp.pulse, t)
+    if getattr(comp, "pwl", None):
+        return pwl_value(comp.pwl, t)
+    return comp.dc
+
+
+@functools.lru_cache(maxsize=4096)
 def unit_symbol(symbol):
+    """Parse a SPICE number with unit suffix. Cached: device models call it
+    for W/L on every Newton iteration."""
     if isinstance(symbol, (float, int)):
         return float(symbol)
     unit = {

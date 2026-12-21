@@ -2,6 +2,8 @@
 #transient functions
 from utils import unit_symbol, plot_picture,plot_picture_trans,plot_picture_dc
 import sympy as sp
+from mos_model import mos_linearize
+from utils import fast_exp, sin_value, source_value
 from mpmath import mp
 import numpy as np
 import matplotlib.pyplot as plt
@@ -11,7 +13,10 @@ def step_euler(
     L_pass,element1,nonlin_his,matrixA,vectorB,nodelist,C_pass,dic_node
     ,matrix_size,typelist,dic_component,tv_namelist,
     tv_nodelist,element2,components,t,time_step,nonlin_namelist,nonlin_nodelist,
-    mos_device_list,mos_device_node,vgs_his,vds_his):    
+    mos_device_list,mos_device_node,vgs_his,vds_his,coeffs=None):
+    # coeffs=(a0,a1,a2): x'(t_{n+1}) ~= (a0*x_{n+1} - a1*x_n + a2*x_{n-1}) / h
+    # None keeps the original Backward-Euler arithmetic bit-for-bit.
+    # (1,1,0) is Backward Euler; variable-step BDF2 comes from bdf2_coeffs().
     checknode=[]
     check_current=[]
     C_pointer=0
@@ -65,50 +70,46 @@ def step_euler(
             comp_number=dic_component[tv_namelist[i]]
             value=components[comp_number].value
             checknode.append([str1,str2])
-            if(str1=="0"):
-                matrixA_TV[place2-1][place2-1]+=value/time_step
-            elif(str2=="0"):
-                matrixA_TV[place1-1][place1-1]+=value/time_step
+            if coeffs is None:
+                geq=value/time_step
+                ieq=C_pass[C_pointer][-1]*value/time_step
             else:
-                matrixA_TV[place1-1][place1-1]+=value/time_step
-                matrixA_TV[place1-1][place2-1]-=value/time_step
-                matrixA_TV[place2-1][place1-1]-=value/time_step
-                matrixA_TV[place2-1][place2-1]+=value/time_step
+                geq=value*coeffs[0]/time_step
+                ieq=value*(coeffs[1]*C_pass[C_pointer][-1]-coeffs[2]*C_pass[C_pointer][0])/time_step
             if(str1=="0"):
-                vectorB_TV[place2-1]-=C_pass[C_pointer][-1]*value/time_step
+                matrixA_TV[place2-1][place2-1]+=geq
+            elif(str2=="0"):
+                matrixA_TV[place1-1][place1-1]+=geq
+            else:
+                matrixA_TV[place1-1][place1-1]+=geq
+                matrixA_TV[place1-1][place2-1]-=geq
+                matrixA_TV[place2-1][place1-1]-=geq
+                matrixA_TV[place2-1][place2-1]+=geq
+            if(str1=="0"):
+                vectorB_TV[place2-1]-=ieq
             elif(str2=="0"):
                 #print(C_pass[C_pointer])
-                vectorB_TV[place1-1]+=C_pass[C_pointer][-1]*value/time_step
+                vectorB_TV[place1-1]+=ieq
             else:
-                vectorB_TV[place1-1]+=C_pass[C_pointer][-1]*value/time_step
-                vectorB_TV[place2-1]-=C_pass[C_pointer][-1]*value/time_step
+                vectorB_TV[place1-1]+=ieq
+                vectorB_TV[place2-1]-=ieq
             C_pointer+=1
         #填入電流源的stamp
         #無須填入矩陣A的部分
         #僅填入vectorB
-        elif(typelist[comp_number]=='I'):#暫時先不動，之後要改
-            #用兩個str容器裝nodename
-            str1=nodelist[i][0]
-            str2=nodelist[i][1]
-            #用place去找dic中nodename對應值
+        elif(typelist[comp_number]=='I'):
+            # Was: indexed nodelist/components with the tv-list index i (wrong element),
+            # compared the sin list to 0, and accumulated into the persistent vectorB.
+            str1=tv_nodelist[i][0]
+            str2=tv_nodelist[i][1]
             place1=dic_node[str1]
             place2=dic_node[str2]
-            if(components[i].sin!=0):
-                if(str1=="0"):
-                    vectorB[place2-1]+=components[i].sin*np.sin(t*radiant)
-                elif(str2=="0"):
-                    vectorB[place1-1]-=components[i].sin*np.sin(t*radiant)  
-                else:
-                    vectorB[place2-1]+=components[i].sin*np.sin(t*radiant)
-                    vectorB[place1-1]-=components[i].sin*np.sin(t*radiant)
-            else:
-                if(str1=="0"):
-                    vectorB[place2-1]+=components[i].dc
-                elif(str2=="0"):
-                    vectorB[place1-1]-=components[i].dc   
-                else:
-                    vectorB[place2-1]+=components[i].dc
-                    vectorB[place1-1]-=components[i].dc
+            # SPICE convention: current flows n+ -> source -> n-, i.e. into node n-
+            cur=source_value(components[comp_number],t)
+            if(str1!="0"):
+                vectorB_TV[place1-1]-=cur
+            if(str2!="0"):
+                vectorB_TV[place2-1]+=cur
         #填入電壓源的stamp
         #須填入矩陣A的部分
         #同時填入vectorB
@@ -130,7 +131,7 @@ def step_euler(
                 delay=components[comp_number].sin[3]
                 damp=components[comp_number].sin[4]
                 phase=components[comp_number].sin[5]
-                vectorB_TV[element2-1]+=amp*np.sin(t*rads+phase)+voff
+                vectorB_TV[element2-1]+=sin_value(components[comp_number].sin,t)  # was amp*sin(t*rads+phase)+voff: ignored TD/THETA, PHASE in rad
                 #填入matrixA_TV
                 if(str1=="0"):
                     matrixA_TV[element2-1][place2-1]-=1
@@ -204,7 +205,7 @@ def step_euler(
                     voltage_gap=(V_table[voltage_ptr+1]-V_table[voltage_ptr])
                     time_gap=time_table[voltage_ptr+1]-time_table[voltage_ptr]
                     voltage_in_variation=V_table[voltage_ptr]+(t-time_table[voltage_ptr])*voltage_gap/time_gap
-                    print(voltage_in_variation)
+                    pass  # print(voltage_in_variation)
                     vectorB_TV[element2-1]+=voltage_in_variation
                 #填入matrixA_TV
                 if(str1=="0"):
@@ -248,24 +249,30 @@ def step_euler(
             comp_number=dic_component[tv_namelist[i]]
             value=components[comp_number].value
             check_current.append(element2-1)
+            if coeffs is None:
+                req=value/time_step
+                veq=L_pass[L_pointer][-1]*value/time_step
+            else:
+                req=value*coeffs[0]/time_step
+                veq=value*(coeffs[1]*L_pass[L_pointer][-1]-coeffs[2]*L_pass[L_pointer][0])/time_step
             #填入matrixA
             if(str1=="0"):
                 matrixA_TV[element2-1][place2-1]-=1
                 matrixA_TV[place2-1][element2-1]-=1
-                matrixA_TV[element2-1][element2-1]-=value/time_step
-                vectorB_TV[element2-1]-=L_pass[L_pointer][-1]*value/time_step
+                matrixA_TV[element2-1][element2-1]-=req
+                vectorB_TV[element2-1]-=veq
             elif(str2=="0"):
                 matrixA_TV[element2-1][place1-1]+=1
                 matrixA_TV[place1-1][element2-1]+=1 
-                matrixA_TV[element2-1][element2-1]-=value/time_step
-                vectorB_TV[element2-1]-=L_pass[L_pointer][-1]*value/time_step
+                matrixA_TV[element2-1][element2-1]-=req
+                vectorB_TV[element2-1]-=veq
             else:
                 matrixA_TV[element2-1][place1-1]+=1
                 matrixA_TV[element2-1][place2-1]-=1
                 matrixA_TV[place1-1][element2-1]+=1
                 matrixA_TV[place2-1][element2-1]-=1
-                matrixA_TV[element2-1][element2-1]-=value/time_step
-                vectorB_TV[element2-1]-=L_pass[L_pointer][-1]*value/time_step
+                matrixA_TV[element2-1][element2-1]-=req
+                vectorB_TV[element2-1]-=veq
             L_pointer+=1
         else:
             continue
@@ -354,44 +361,7 @@ def step_euler(
                     W_L = width / length
                     
                     # Cutoff
-                    if Vgs < Vt:
-                        
-                        a12 = 0
-                        a11 = sp.exp((Vgs - Vt) / 0.0258528413 - 32.2361913) / 0.0258528413
-                        b1 = -(a11 * 0.0258528413 - a11 * (Vgs))
-                    
-                    # Triode
-                    elif (Vgs - Vt) > Vds:
-
-                        a11 = W_L * k_p * Vds
-                        a12 = W_L * k_p * ((Vgs - Vt) - Vds)
-                        b1 = -(
-                            W_L * k_p * ((Vgs - Vt) * Vds - (Vds) ** 2 / 2)
-                            - a11 * Vgs
-                            - a12 * Vds
-                        )
-
-                    # Sat
-                    elif (Vgs - Vt) <= Vds:
-                        a11 = (
-                            (1 / 2)
-                            * W_L
-                            * k_p
-                            * (
-                                2 * (Vgs - Vt) * (1 + 1 / va_p * (Vds - (Vgs - Vt)))
-                                - 1 / va_p * (Vgs - Vt) ** 2
-                            )
-                        )
-                        a12 = (1 / 2) * W_L * k_p * 1 / va_p * (Vgs - Vt) ** 2
-                        b1 =-(
-                            (1 / 2)
-                            * W_L
-                            * k_p
-                            * (Vgs - Vt) ** 2
-                            * (1 + 1 / va_p * (Vds - (Vgs - Vt)))
-                            - a11 * Vgs
-                            - a12 * Vds
-                        )
+                    a11, a12, b1 = mos_linearize(Vgs, Vds, W_L, k_p, va_p, Vt, polarity=-1)
                         
                 elif mos_device_list[i][1] == "n":
                     
@@ -406,48 +376,7 @@ def step_euler(
                     ##print(width," ",length," n",)
                     
                     # Cutoff
-                    if Vgs < Vt:
-                        
-                        ##print("cutoff")
-                        a12 = 0
-                        a11 = sp.exp((Vgs - Vt) / 0.0258528413 - 32.2361913) / 0.0258528413
-                        b1 = a11 * 0.0258528413 - a11 * (Vgs)
-                    
-                    # Triode
-                    elif (Vgs - Vt) > Vds:
-                        ##print("triode")
-                        
-                        a11 = W_L * k_n * Vds
-                        a12 = W_L * k_n * ((Vgs - Vt) - Vds)
-                        b1 = (
-                            W_L * k_n * ((Vgs - Vt) * Vds - (Vds) ** 2 / 2)
-                            - a11 * Vgs
-                            - a12 * Vds
-                        )
-                    
-                    # Sat
-                    elif (Vgs - Vt) <= Vds:
-                        ##print("sat")
-                        
-                        a11 = (
-                            (1 / 2)
-                            * W_L
-                            * k_n
-                            * (
-                                2 * (Vgs - Vt) * (1 + 1 / va_n * (Vds - (Vgs - Vt)))
-                                - 1 / va_n * (Vgs - Vt) ** 2
-                            )
-                        )
-                        a12 = (1 / 2) * W_L * k_n * 1 / va_n * (Vgs - Vt) ** 2
-                        b1 = (
-                            (1 / 2)
-                            * W_L
-                            * k_n
-                            * (Vgs - Vt) ** 2
-                            * (1 + 1 / va_n * (Vds - (Vgs - Vt)))
-                            - a11 * Vgs
-                            - a12 * Vds
-                        )
+                    a11, a12, b1 = mos_linearize(Vgs, Vds, W_L, k_n, va_n, Vt, polarity=1)
                 ##print(a11," ",a12)
                 if D == "0" and G == "0" and S == "0":
                     
@@ -507,7 +436,7 @@ def step_euler(
 #                 print("matrixA",A)
 # =============================================================================
             
-            condition_number=np.linalg.cond(A)
+            # condition_number=np.linalg.cond(A)
             ##print("cond: ",condition_number)
 # =============================================================================
 #             if((condition_number>=10**16 and iti==0) or time_step_new>increment ):
@@ -765,10 +694,12 @@ def step_euler(
                 vds_diff=[0]
             ptr_max_vgs=0
             ptr_max_vds=0
+            max_vgs_diff=max(vgs_diff)  # hoisted out of the loop (was O(n^2))
+            max_vds_diff=max(vds_diff)
             for u in range(len(vgs_diff)):
-                if(max(vgs_diff)==vgs_diff[u]):
+                if(max_vgs_diff==vgs_diff[u]):
                     ptr_max_vgs=u
-                if(max(vds_diff)==vds_diff[u]):
+                if(max_vds_diff==vds_diff[u]):
                     ptr_max_vds=u
             v_max_vgs=0
             v_max_vds=0
@@ -901,29 +832,19 @@ def BDF2(L_pass,element1,nonlin_his,matrixA,vectorB,nodelist,C_pass,
         #填入電流源的stamp
         #無須填入矩陣A的部分
         #僅填入vectorB
-        elif(typelist[comp_number]=='I'):#暫時先不動，之後要改
-            #用兩個str容器裝nodename
-            str1=nodelist[i][0]
-            str2=nodelist[i][1]
-            #用place去找dic中nodename對應值
+        elif(typelist[comp_number]=='I'):
+            # Was: indexed nodelist/components with the tv-list index i (wrong element),
+            # compared the sin list to 0, and accumulated into the persistent vectorB.
+            str1=tv_nodelist[i][0]
+            str2=tv_nodelist[i][1]
             place1=dic_node[str1]
             place2=dic_node[str2]
-            if(components[i].sin!=0):
-                if(str1=="0"):
-                    vectorB[place2-1]+=components[i].sin*np.sin(t*radiant)
-                elif(str2=="0"):
-                    vectorB[place1-1]-=components[i].sin*np.sin(t*radiant)  
-                else:
-                    vectorB[place2-1]+=components[i].sin*np.sin(t*radiant)
-                    vectorB[place1-1]-=components[i].sin*np.sin(t*radiant)
-            else:
-                if(str1=="0"):
-                    vectorB[place2-1]+=components[i].dc
-                elif(str2=="0"):
-                    vectorB[place1-1]-=components[i].dc   
-                else:
-                    vectorB[place2-1]+=components[i].dc
-                    vectorB[place1-1]-=components[i].dc
+            # SPICE convention: current flows n+ -> source -> n-, i.e. into node n-
+            cur=source_value(components[comp_number],t)
+            if(str1!="0"):
+                vectorB_TV[place1-1]-=cur
+            if(str2!="0"):
+                vectorB_TV[place2-1]+=cur
         #填入電壓源的stamp
         #須填入矩陣A的部分
         #同時填入vectorB
@@ -947,7 +868,7 @@ def BDF2(L_pass,element1,nonlin_his,matrixA,vectorB,nodelist,C_pass,
                 delay=components[comp_number].sin[3]
                 damp=components[comp_number].sin[4]
                 phase=components[comp_number].sin[5]
-                vectorB_TV[element2-1]+=amp*np.sin(t*rads+phase)+voff
+                vectorB_TV[element2-1]+=sin_value(components[comp_number].sin,t)  # was amp*sin(t*rads+phase)+voff: ignored TD/THETA, PHASE in rad
                 #填入matrixA_TV
                 if(str1=="0"):
                     matrixA_TV[element2-1][place2-1]-=1
@@ -1020,7 +941,7 @@ def BDF2(L_pass,element1,nonlin_his,matrixA,vectorB,nodelist,C_pass,
                     voltage_gap=(V_table[voltage_ptr+1]-V_table[voltage_ptr])
                     time_gap=time_table[voltage_ptr+1]-time_table[voltage_ptr]
                     voltage_in_variation=V_table[voltage_ptr]+(t-time_table[voltage_ptr])*voltage_gap/time_gap
-                    print(voltage_in_variation)
+                    pass  # print(voltage_in_variation)
                     vectorB_TV[element2-1]+=voltage_in_variation
                 #填入matrixA_TV
                 if(str1=="0"):
@@ -1175,45 +1096,7 @@ def BDF2(L_pass,element1,nonlin_his,matrixA,vectorB,nodelist,C_pass,
                     W_L = width / length
                     
                     # Cutoff
-                    if Vgs < Vt:
-                        ##print("cutoff_p",Vgs," ",Vds)
-                        a12 = 0
-                        a11 = sp.exp((Vgs - Vt) / 0.0258528413 - 32.2361913) / 0.0258528413
-                        b1 = -(a11 * 0.0258528413 - a11 * (Vgs))
-                    
-                    # Triode
-                    elif (Vgs - Vt) > Vds:
-                        ##print("triode_p",Vgs," ",Vds)
-                        a11 = W_L * k_p * Vds
-                        a12 = W_L * k_p * ((Vgs - Vt) - Vds)
-                        b1 = -(
-                            W_L * k_p * ((Vgs - Vt) * Vds - (Vds) ** 2 / 2)
-                            - a11 * Vgs
-                            - a12 * Vds
-                        )
-
-                    # Sat
-                    elif (Vgs - Vt) <= Vds:
-                        ##print("sat_p",Vgs," ",Vds)
-                        a11 = (
-                            (1 / 2)
-                            * W_L
-                            * k_p
-                            * (
-                                2 * (Vgs - Vt) * (1 + 1 / va_p * (Vds - (Vgs - Vt)))
-                                - 1 / va_p * (Vgs - Vt) ** 2
-                            )
-                        )
-                        a12 = (1 / 2) * W_L * k_p * 1 / va_p * (Vgs - Vt) ** 2
-                        b1 =-(
-                            (1 / 2)
-                            * W_L
-                            * k_p
-                            * (Vgs - Vt) ** 2
-                            * (1 + 1 / va_p * (Vds - (Vgs - Vt)))
-                            - a11 * Vgs
-                            - a12 * Vds
-                        )
+                    a11, a12, b1 = mos_linearize(Vgs, Vds, W_L, k_p, va_p, Vt, polarity=-1)
                         
                 elif mos_device_list[i][1] == "n":
                     ##print(vgs_his)
@@ -1227,45 +1110,7 @@ def BDF2(L_pass,element1,nonlin_his,matrixA,vectorB,nodelist,C_pass,
                     ##print(width," ",length," n",)
                     
                     # Cutoff
-                    if Vgs < Vt:
-                        ##print("cutoff")
-                        a12 = 0
-                        a11 = sp.exp((Vgs - Vt) / 0.0258528413 - 32.2361913) / 0.0258528413
-                        b1 = a11 * 0.0258528413 - a11 * (Vgs)
-                    
-                    # Triode
-                    elif (Vgs - Vt) > Vds:
-                        ##print("triode")
-                        a11 = W_L * k_n * Vds
-                        a12 = W_L * k_n * ((Vgs - Vt) - Vds)
-                        b1 = (
-                            W_L * k_n * ((Vgs - Vt) * Vds - (Vds) ** 2 / 2)
-                            - a11 * Vgs
-                            - a12 * Vds
-                        )
-                    
-                    # Sat
-                    elif (Vgs - Vt) <= Vds:
-                        ##print("sat")
-                        a11 = (
-                            (1 / 2)
-                            * W_L
-                            * k_n
-                            * (
-                                2 * (Vgs - Vt) * (1 + 1 / va_n * (Vds - (Vgs - Vt)))
-                                - 1 / va_n * (Vgs - Vt) ** 2
-                            )
-                        )
-                        a12 = (1 / 2) * W_L * k_n * 1 / va_n * (Vgs - Vt) ** 2
-                        b1 = (
-                            (1 / 2)
-                            * W_L
-                            * k_n
-                            * (Vgs - Vt) ** 2
-                            * (1 + 1 / va_n * (Vds - (Vgs - Vt)))
-                            - a11 * Vgs
-                            - a12 * Vds
-                        )
+                    a11, a12, b1 = mos_linearize(Vgs, Vds, W_L, k_n, va_n, Vt, polarity=1)
                 ##print(a11," ",a12)
                 if D == "0" and G == "0" and S == "0":
                     
@@ -1322,7 +1167,7 @@ def BDF2(L_pass,element1,nonlin_his,matrixA,vectorB,nodelist,C_pass,
             A=np.array(matrixA_mix,dtype=float)
             ##print("matrixA",A)
             
-            condition_number=np.linalg.cond(A)
+            # condition_number=np.linalg.cond(A)
             ##print("cond: ",condition_number)
 # =============================================================================
 #             if((condition_number>=10**16 and iti==0) or time_step_new>increment ):
@@ -1579,10 +1424,12 @@ def BDF2(L_pass,element1,nonlin_his,matrixA,vectorB,nodelist,C_pass,
                 vds_diff=[0]
             ptr_max_vgs=0
             ptr_max_vds=0
+            max_vgs_diff=max(vgs_diff)  # hoisted out of the loop (was O(n^2))
+            max_vds_diff=max(vds_diff)
             for u in range(len(vgs_diff)):
-                if(max(vgs_diff)==vgs_diff[u]):
+                if(max_vgs_diff==vgs_diff[u]):
                     ptr_max_vgs=u
-                if(max(vds_diff)==vds_diff[u]):
+                if(max_vds_diff==vds_diff[u]):
                     ptr_max_vds=u
             v_max_vgs=0
             v_max_vds=0

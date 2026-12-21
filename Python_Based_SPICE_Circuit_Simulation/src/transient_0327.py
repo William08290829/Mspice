@@ -2,13 +2,36 @@ from utils import unit_symbol, plot_picture,plot_picture_trans
 # from new_parser import parse
 from new_parser import parse
 from transientfunc_0201 import step_euler,BDF2
+from transient_lte import run_bdf2
 from dc_bias import Dc_bias
 #from dc_biasing import Dc_bias
+import os
 import numpy as np
 import sympy as sp
 from scipy import linalg
 from mpmath import mp
 import matplotlib.pyplot as plt
+
+# Transient method: "bdf2" (default; variable-step BDF2 with LTE control, see
+# transient_lte.py) or "euler" (original fixed-step Backward-Euler loop below).
+TRAN_METHOD = os.environ.get("MSPICE_TRAN_METHOD", "bdf2")
+
+# Step-size error estimator (euler loop only): "predictor" (default, cheap) or "bdf2" (original).
+ERROR_ESTIMATOR = os.environ.get("MSPICE_ERROR_ESTIMATOR", "predictor")
+
+
+def _predict(X_hist, t):
+    """Linearly extrapolate the solution at time t from the last two accepted points."""
+    if not X_hist:
+        return None
+    t1, X1 = X_hist[-1]
+    if len(X_hist) < 2 or t <= t1:
+        return X1
+    t0, X0 = X_hist[-2]
+    if t1 <= t0:
+        return X1
+    return X1 + (X1 - X0) * ((t - t1) / (t1 - t0))
+
 
 def transient_analysis(circuit_name, components, namelist, cmd):
     typelist=[c.type_ for c in components]
@@ -166,7 +189,7 @@ def transient_analysis(circuit_name, components, namelist, cmd):
         value=components[comp_number].value
         #print(value)
         if(str1=="0"):
-            matrixA[place2-1][place2-1]+=value
+            matrixA[place2-1][place2-1]+=(1/value)  # was +=value (bug when node1 is ground)
         elif(str2=="0"):
             matrixA[place1-1][place1-1]+=(1/value)
         else:
@@ -196,7 +219,12 @@ def transient_analysis(circuit_name, components, namelist, cmd):
     object_source="non"
     X0=[]
     start_V=0
-    if(len(mos_device_list)!=0):
+    # DC operating point as the initial state. Was MOS-only, so linear/diode circuits
+    # started with every capacitor at 0 V (like SPICE's UIC). With the BDF2 driver,
+    # do it whenever there is state to initialise; the legacy euler loop keeps the old rule.
+    need_op = len(mos_device_list)!=0 or (TRAN_METHOD != "euler" and (C_total+L_total)>0)
+    if(need_op):
+        diode_init=nonlin_his
         nonlin_his,vds_his,vgs_his,C_pass,L_pass,X0=Dc_bias(
             templist,
             element2,
@@ -219,8 +247,30 @@ def transient_analysis(circuit_name, components, namelist, cmd):
             L_pass
         )
         print("time ",0,"voltage on cap: ",C_pass)
+        # Dc_bias returns diode voltages as a flat list (possibly mpmath numbers);
+        # step_euler expects [[v], ...]
+        if len(nonlin_namelist)==0:
+            nonlin_his=[]
+        elif len(nonlin_his)==len(nonlin_namelist) and not isinstance(nonlin_his[0], list):
+            nonlin_his=[[float(v)] for v in nonlin_his]
+        elif not (len(nonlin_his)==len(nonlin_namelist) and isinstance(nonlin_his[0], list)):
+            nonlin_his=diode_init
     #print(vds_his,vgs_his,nonlin_his)
     #t+=time_step
+    if TRAN_METHOD != "euler":
+        x, result = run_bdf2(
+            L_pass=L_pass, element1=element1, nonlin_his=nonlin_his, matrixA=matrixA,
+            vectorB=vectorB, nodelist=nodelist, C_pass=C_pass, dic_node=dic_node,
+            matrix_size=matrix_size, typelist=typelist, dic_component=dic_component,
+            tv_namelist=tv_namelist, tv_nodelist=tv_nodelist, element2=element2,
+            components=components, nonlin_namelist=nonlin_namelist,
+            nonlin_nodelist=nonlin_nodelist, mos_device_list=mos_device_list,
+            mos_device_node=mos_device_node, vgs_his=vgs_his, vds_his=vds_his,
+            increment=increment, end_time=end_time)
+        plot_picture_trans(templist,namelist,result,cmd,x,circuit_name)
+        return
+
+    X_hist=[]
     while (t <= end_time):
         C_pass_temp=C_pass
         L_pass_temp=L_pass
@@ -263,12 +313,19 @@ def transient_analysis(circuit_name, components, namelist, cmd):
                 tv_nodelist,element2,components,t,time_step,nonlin_namelist,nonlin_nodelist,
                 mos_device_list,mos_device_node,vgs_his,vds_his)
             if(t<=20*10**-6):
-                print(X[-1]," ",t)
-            X_BDF=BDF2(L_pass,element1,nonlin_his_check,matrixA,vectorB,nodelist,
-                       C_pass,dic_node,matrix_size,typelist,dic_component,
-                       tv_namelist,tv_nodelist,element2,components,t,
-                       time_step,nonlin_namelist,nonlin_nodelist
-                       ,mos_device_list,mos_device_node,vgs_his_check,vds_his_check)
+                pass  # print(X[-1]," ",t)
+            if ERROR_ESTIMATOR == "bdf2":
+                # Original estimator: a second full Newton solve with BDF2.
+                X_BDF=BDF2(L_pass,element1,nonlin_his_check,matrixA,vectorB,nodelist,
+                           C_pass,dic_node,matrix_size,typelist,dic_component,
+                           tv_namelist,tv_nodelist,element2,components,t,
+                           time_step,nonlin_namelist,nonlin_nodelist
+                           ,mos_device_list,mos_device_node,vgs_his_check,vds_his_check)
+            else:
+                # Predictor estimator: linear extrapolation from the last two
+                # accepted solutions. |X - X_pred| is O(h^2) like |BDF2 - Euler|,
+                # but costs no extra Newton solve.
+                X_BDF=_predict(X_hist,t)
             #X_BDF,check_current,checknode,nonlin_his=BDF2(L_pass,element1,nonlin_his,matrixA,vectorB,nodelist,C_pass,dic_node,matrix_size,typelist,dic_component,tv_namelist,tv_nodelist,element2,components,t,time_step,nonlin_namelist,nonlin_nodelist)
         #迭帶運算
     #===============================================
@@ -306,7 +363,7 @@ def transient_analysis(circuit_name, components, namelist, cmd):
             L_pass[i][1]=(X[check_current[i]])
         #print("step: ",time_step)
         #time_step=new_time_step
-        print("progress: ",t/end_time*100,"%"," iti times: ",iti_fail)
+        pass  # print("progress: ",t/end_time*100,"%"," iti times: ",iti_fail)
         false_out=0
         if(t>0):
             i_max_diff=0;
@@ -336,11 +393,12 @@ def transient_analysis(circuit_name, components, namelist, cmd):
                     i_max=max(abs(X_BDF[element2]),abs((X[element2])))
                 element2+=1
             element2=temp2
+            max_X_diff=max(X_diff)  # hoisted out of the loop (was O(n^2))
             for u in range(len(X_BDF)):
-                if(max(X_diff)==abs(X_BDF[u]-X[u])):
+                if(max_X_diff==abs(X_BDF[u]-X[u])):
                     V_max=max(abs(X_BDF[u]),abs(X_BDF[u]))
             if((((max(X_diff)>V_max*10**-3 and max(X_diff)>10**-6) or i_max_diff>=i_max) and t>0 ) and  iti_fail==101 and time_step/10>10**-15):
-                print("fault out",t, " ",time_step," ",max(X_diff)," ",V_max*10**-3)#and iti_fail==100
+                pass  # print("fault out",t, " ",time_step," ",max(X_diff)," ",V_max*10**-3)#and iti_fail==100
                 t-=time_step
                 time_step/=10
                 C_pass=C_pass_temp
@@ -352,11 +410,18 @@ def transient_analysis(circuit_name, components, namelist, cmd):
                 #X_BDF=[]
                 #max(X_diff)<=V_max*10**-3 and i_max_diff<i_max and t>0
             elif( (((max(X_diff)>V_max*10**-3 and max(X_diff)>10**-6)and i_max_diff<i_max and t>0) and iti_fail<=1) and time_step*10<=increment):
-                print("revive time step")
+                pass  # print("revive time step")
                 time_step*=10
         #print(t,"success out")
         if(len(X)==0):
             continue
+        # keep the last two accepted (t, X) for the predictor estimator
+        if X_hist and t<=X_hist[-1][0]:
+            X_hist[-1]=(t,np.array(X,dtype=float))
+        else:
+            X_hist.append((t,np.array(X,dtype=float)))
+            if len(X_hist)>2:
+                X_hist.pop(0)
         #畫圖用的x矩陣加入當下頻率值
         #存入上一個值
         
